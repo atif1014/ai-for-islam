@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
+import { useSignIn } from '@clerk/react/legacy';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { MotionConfig, motion } from 'framer-motion';
@@ -381,8 +382,8 @@ function Landing() {
             <div className="demo-access-label"><span className="status-dot" /> DEMO ACCOUNT · EVALUATION ONLY</div>
             <div><small>Email</small><code>judge@aiforislam.com</code></div>
             <div><small>Password</small><code>RamadanJudge2026!</code></div>
-            <Link href="/sign-in?demo=1" className="button button-primary">Try the demo <ArrowUpRight size={16} /></Link>
-            <small className="demo-disclaimer">This shared account is for BuildGood judging. Please don’t add personal information.</small>
+            <JudgeOneClickButton />
+            <small className="demo-disclaimer">Skips email verification automatically. Shared account for BuildGood judging — please don’t add personal information.</small>
           </div>
         </ScrollReveal>
       </div>
@@ -755,8 +756,75 @@ function RoadmapPage() {
   </div>;
 }
 
+function JudgeOneClickButton() {
+  const { isLoaded, signIn, setActive } = useSignIn();
+  const [, setLocation] = useLocation();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleJudgeSignIn = async () => {
+    if (!isLoaded || !signIn || !setActive || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/demo/judge-sign-in`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.ticket) {
+        throw new Error(payload?.error || 'Could not issue sign-in ticket');
+      }
+      const res = await signIn.create({ strategy: 'ticket', ticket: payload.ticket });
+      if (res.status === 'complete' && res.createdSessionId) {
+        await setActive({ session: res.createdSessionId });
+        setLocation('/dashboard');
+        return;
+      }
+      throw new Error('Sign-in did not complete');
+    } catch {
+      setError('One-click judge sign-in failed. Please try again or use the email and password below.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+      <button
+        type="button"
+        className="button button-primary"
+        style={{ width: '100%' }}
+        disabled={!isLoaded || loading}
+        onClick={handleJudgeSignIn}
+      >
+        {loading ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
+        {loading ? 'Signing in as judge…' : 'Sign in as judge (one click)'}
+      </button>
+      {error && (
+        <div className="form-error" role="alert" style={{ padding: '8px 12px', borderRadius: 10, fontSize: 12 }}>
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SignInPage() {
-  return <div className="auth-page islamic-pattern"><div className="atmosphere-grain" aria-hidden="true" /><div className="auth-brand"><Brand /><span>Stand for justice. Serve the Ummah.</span></div><div className="auth-card"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div><Link href="/" className="auth-back">← Back to AI for Islam</Link></div>;
+  return <div className="auth-page islamic-pattern">
+    <div className="atmosphere-grain" aria-hidden="true" />
+    <div className="auth-brand"><Brand /><span>Stand for justice. Serve the Ummah.</span></div>
+    <div className="demo-access" style={{ width: 'min(440px, 100%)', marginBottom: 16 }}>
+      <div className="demo-access-label"><span className="status-dot" /> FOR BUILDGOOD JUDGES · INSTANT ACCESS</div>
+      <JudgeOneClickButton />
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+        <small>Email: <code>judge@aiforislam.com</code></small>
+        <small>Password: <code>RamadanJudge2026!</code></small>
+      </div>
+    </div>
+    <div className="auth-card"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>
+    <Link href="/" className="auth-back">← Back to AI for Islam</Link>
+  </div>;
 }
 function SignUpPage() {
   return <div className="auth-page islamic-pattern"><div className="atmosphere-grain" aria-hidden="true" /><div className="auth-brand"><Brand /><span>Join a community of Muslim builders.</span></div><div className="auth-card"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div><Link href="/" className="auth-back">← Back to AI for Islam</Link></div>;
