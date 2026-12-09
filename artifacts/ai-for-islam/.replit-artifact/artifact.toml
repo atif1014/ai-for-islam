@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AI for Islam"
+description = "A community platform where Muslims share expertise as sadaqah, connect with people solving community challenges, and build the Ummah together."
+version = "1.0.0"
+id = "artifacts/ai-for-islam"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22285
+
+[services.development]
+run = "pnpm --filter @workspace/ai-for-islam run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ai-for-islam", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/ai-for-islam/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22285"
+BASE_PATH = "/"

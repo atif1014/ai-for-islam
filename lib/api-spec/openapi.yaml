@@ -1,0 +1,397 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: community
+    description: Community needs, experts, and impact
+  - name: matching
+    description: AI-assisted expert matching and requests
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /community/session:
+    get:
+      operationId: getCommunitySession
+      tags: [community]
+      summary: Get the current member profile
+      responses:
+        "200":
+          description: Current signed-in member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunitySession"
+  /community/impact:
+    get:
+      operationId: getCommunityImpact
+      tags: [community]
+      summary: Get public community impact totals
+      responses:
+        "200":
+          description: Aggregate impact metrics and categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityImpact"
+  /community/experts:
+    get:
+      operationId: listExperts
+      tags: [community]
+      summary: List available expert profiles
+      responses:
+        "200":
+          description: Expert directory
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Expert"
+    post:
+      operationId: saveExpertProfile
+      tags: [community]
+      summary: Create or update the current member's expert profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpertInput"
+      responses:
+        "200":
+          description: Saved expert profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expert"
+  /community/needs:
+    get:
+      operationId: listNeeds
+      tags: [community]
+      summary: List community needs
+      responses:
+        "200":
+          description: Community needs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Need"
+    post:
+      operationId: createNeed
+      tags: [community]
+      summary: Post a community need
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedInput"
+      responses:
+        "201":
+          description: Created community need
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Need"
+  /community/needs/structure:
+    post:
+      operationId: structureNeed
+      tags: [matching]
+      summary: Turn a plain-language need into a structured brief
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedStructureInput"
+      responses:
+        "200":
+          description: AI-structured brief with a deterministic fallback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeedBrief"
+  /community/needs/{id}/matches:
+    get:
+      operationId: getNeedMatches
+      tags: [matching]
+      summary: Rank experts for a community need
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ranked experts with explanations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExpertMatch"
+  /community/inbox:
+    get:
+      operationId: getCommunityInbox
+      tags: [matching]
+      summary: Get requests and matches for the current member
+      responses:
+        "200":
+          description: Member's incoming and outgoing matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExpertMatch"
+  /community/matches/{id}/invite:
+    post:
+      operationId: inviteExpert
+      tags: [matching]
+      summary: Invite an expert to help with a need
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Invitation sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpertMatch"
+  /community/matches/{id}/respond:
+    post:
+      operationId: respondToMatch
+      tags: [matching]
+      summary: Accept or decline an invitation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchResponseInput"
+      responses:
+        "200":
+          description: Updated match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpertMatch"
+  /community/matches/{id}/hours:
+    post:
+      operationId: logMatchHours
+      tags: [matching]
+      summary: Log donated hours on a match
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoursInput"
+      responses:
+        "200":
+          description: Updated match with logged hours
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpertMatch"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    CommunitySession:
+      type: object
+      required: [id, email, name, isDemo]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        isDemo: { type: boolean }
+        expertId: { type: ["integer", "null"] }
+    CommunityImpact:
+      type: object
+      required: [needsPosted, matched, completed, expertsJoined, hoursPledged, hoursGiven, categories]
+      properties:
+        needsPosted: { type: integer }
+        matched: { type: integer }
+        completed: { type: integer }
+        expertsJoined: { type: integer }
+        hoursPledged: { type: number }
+        hoursGiven: { type: number }
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryImpact"
+    CategoryImpact:
+      type: object
+      required: [category, count]
+      properties:
+        category: { type: string }
+        count: { type: integer }
+    Expert:
+      type: object
+      required: [id, name, profession, skills, languages, location, timezone, availability, pledgedHours, bio, category]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        profession: { type: string }
+        skills:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        location: { type: string }
+        timezone: { type: string }
+        availability: { type: string }
+        pledgedHours: { type: number }
+        bio: { type: string }
+        category: { type: string }
+        isDemo: { type: boolean }
+    ExpertInput:
+      type: object
+      required: [name, profession, skills, languages, location, timezone, availability, pledgedHours, bio]
+      properties:
+        name: { type: string, minLength: 2 }
+        profession: { type: string, minLength: 2 }
+        skills:
+          type: array
+          items: { type: string }
+          minItems: 1
+        languages:
+          type: array
+          items: { type: string }
+          minItems: 1
+        location: { type: string }
+        timezone: { type: string }
+        availability: { type: string }
+        pledgedHours: { type: number, minimum: 1 }
+        bio: { type: string, minLength: 10 }
+    Need:
+      type: object
+      required: [id, requesterName, organization, description, title, category, skillsRequired, urgency, estimatedHours, firstStep, status, createdAt]
+      properties:
+        id: { type: integer }
+        requesterName: { type: string }
+        organization: { type: string }
+        description: { type: string }
+        title: { type: string }
+        category: { type: string }
+        skillsRequired:
+          type: array
+          items: { type: string }
+        urgency: { type: string, enum: [urgent, soon, flexible] }
+        estimatedHours: { type: number }
+        firstStep: { type: string }
+        status: { type: string, enum: [open, matched, in_progress, completed] }
+        createdAt: { type: string, format: date-time }
+    NeedInput:
+      type: object
+      required: [organization, description, title, category, skillsRequired, urgency, estimatedHours, firstStep]
+      properties:
+        organization: { type: string, minLength: 2 }
+        description: { type: string, minLength: 10 }
+        title: { type: string }
+        category: { type: string }
+        skillsRequired:
+          type: array
+          items: { type: string }
+        urgency: { type: string, enum: [urgent, soon, flexible] }
+        estimatedHours: { type: number, minimum: 1 }
+        firstStep: { type: string }
+    NeedStructureInput:
+      type: object
+      required: [description]
+      properties:
+        description: { type: string, minLength: 10, maxLength: 3000 }
+    NeedBrief:
+      type: object
+      required: [title, category, skillsRequired, urgency, estimatedHours, firstStep, aiGenerated]
+      properties:
+        title: { type: string }
+        category: { type: string }
+        skillsRequired:
+          type: array
+          items: { type: string }
+        urgency: { type: string, enum: [urgent, soon, flexible] }
+        estimatedHours: { type: number }
+        firstStep: { type: string }
+        aiGenerated: { type: boolean }
+    ExpertMatch:
+      type: object
+      required: [id, expertId, expertName, profession, skills, languages, location, pledgedHours, score, reason, status, needId, needTitle, estimatedHours, hoursGiven]
+      properties:
+        id: { type: integer }
+        expertId: { type: integer }
+        expertName: { type: string }
+        profession: { type: string }
+        skills:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        location: { type: string }
+        pledgedHours: { type: number }
+        score: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [suggested, invited, accepted, in_progress, completed, declined] }
+        needId: { type: integer }
+        needTitle: { type: string }
+        estimatedHours: { type: number }
+        hoursGiven: { type: number }
+        isDemoExpert: { type: boolean }
+    MatchResponseInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [accept, decline] }
+    HoursInput:
+      type: object
+      required: [hours, note]
+      properties:
+        hours: { type: number, minimum: 0.25, maximum: 24 }
+        note: { type: string, minLength: 2, maxLength: 250 }
+
