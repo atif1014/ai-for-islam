@@ -40,7 +40,7 @@ export function GirihNetworkHero() {
     resize();
 
     const nodes: NodePoint[] = [
-      // Inner octagram ring (needs — luminous gold)
+      // Inner octagram ring (needs — aqua)
       ...Array.from({ length: 8 }, (_, i) => ({
         angle: (i * Math.PI) / 4,
         radius: 0.27,
@@ -49,7 +49,7 @@ export function GirihNetworkHero() {
         phase: i * 0.85,
         size: 3.1,
       })),
-      // Outer girih ring (experts — emerald-cyan)
+      // Outer girih ring (experts — cyan)
       ...Array.from({ length: 12 }, (_, i) => ({
         angle: (i * Math.PI) / 6 + 0.2,
         radius: 0.42,
