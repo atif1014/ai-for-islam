@@ -45,6 +45,12 @@ export interface Expert {
   pledgedHours: number;
   bio: string;
   category: string;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
   isDemo?: boolean;
 }
 
@@ -64,6 +70,12 @@ export interface ExpertInput {
   pledgedHours: number;
   /** @minLength 10 */
   bio: string;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
 }
 
 export type NeedUrgency = typeof NeedUrgency[keyof typeof NeedUrgency];

@@ -91,6 +91,9 @@ export function expertView(expert: CurrentExpert) {
     pledgedHours: expert.pledgedHours,
     bio: expert.bio,
     category: expert.category,
+    linkedinUrl: expert.linkedinUrl ?? null,
+    websiteUrl: expert.websiteUrl ?? null,
+    contactEmail: expert.contactEmail ?? null,
     isDemo: expert.isDemo,
   };
 }

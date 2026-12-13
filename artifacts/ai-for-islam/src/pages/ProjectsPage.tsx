@@ -26,6 +26,8 @@ import {
 import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
+import { ShareRow } from '@/components/ShareRow';
+import { EditorialImageCard } from '@/components/EditorialImageCard';
 
 const PROJECT_CATEGORIES = [
   'All',
@@ -157,6 +159,14 @@ export function ProjectsPage() {
         arabic={SCRIPTURE.q5_2.arabic}
         translation={SCRIPTURE.q5_2.translation}
         source={SCRIPTURE.q5_2.reference}
+      />
+
+      <EditorialImageCard
+        src="/images/builders-studio.jpg"
+        alt="Diverse Muslim software builders prototyping ethical AI tools together in a navy and cyan innovation studio"
+        eyebrow="Muslim AI Builders Studio"
+        caption="Teams across the Ummah turning community needs into open-source AI tools, legal-aid platforms, and masjid stewardship systems."
+        aspect="21 / 8"
       />
 
       {feedback && (
@@ -299,6 +309,7 @@ export function ProjectsPage() {
                   </Link>
                 )}
               </div>
+              <ShareRow title={project.title} />
             </article>
           ))}
         </div>

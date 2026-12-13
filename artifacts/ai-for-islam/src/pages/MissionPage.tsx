@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, ScrollReveal } from '@/components/MotionPrimitives';
+import { ConsumersToBuildersJourney } from '@/components/Infographics';
+import { EditorialImageCard } from '@/components/EditorialImageCard';
 
 const coreValues = [
   {
@@ -160,6 +162,23 @@ export function MissionPage() {
           })}
         </div>
       </section>
+
+      <ConsumersToBuildersJourney />
+
+      <div className="editorial-photo-grid">
+        <EditorialImageCard
+          src="/images/masjid-blue-hour.jpg"
+          alt="Contemporary Islamic community center and mosque exterior illuminated in twilight blue hour with cyan architectural lights"
+          eyebrow="Sacred Spaces · Civic Anchors"
+          caption="Strengthening masjids and community centers with ethical AI tools, legal resilience, and volunteer expertise."
+        />
+        <EditorialImageCard
+          src="/images/community-stewardship.jpg"
+          alt="Diverse Muslim volunteers organizing a community food pantry and legal-aid help desk in a modern civic center"
+          eyebrow="Khilafah in Action"
+          caption="Translating stewardship of the earth into practical care—food security, immigrant legal aid, and neighborhood dignity."
+        />
+      </div>
 
       <ScrollReveal>
         <section className="activist-role-section">

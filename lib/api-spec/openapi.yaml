@@ -289,6 +289,9 @@ components:
         pledgedHours: { type: number }
         bio: { type: string }
         category: { type: string }
+        linkedinUrl: { type: string, nullable: true }
+        websiteUrl: { type: string, nullable: true }
+        contactEmail: { type: string, nullable: true }
         isDemo: { type: boolean }
     ExpertInput:
       type: object
@@ -309,6 +312,9 @@ components:
         availability: { type: string }
         pledgedHours: { type: number, minimum: 1 }
         bio: { type: string, minLength: 10 }
+        linkedinUrl: { type: string, nullable: true }
+        websiteUrl: { type: string, nullable: true }
+        contactEmail: { type: string, nullable: true }
     Need:
       type: object
       required: [id, requesterName, organization, description, title, category, skillsRequired, urgency, estimatedHours, firstStep, status, createdAt]

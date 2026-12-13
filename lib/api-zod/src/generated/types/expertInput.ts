@@ -22,4 +22,10 @@ export interface ExpertInput {
   pledgedHours: number;
   /** @minLength 10 */
   bio: string;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
 }

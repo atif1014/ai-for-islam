@@ -61,6 +61,9 @@ export const ListExpertsResponseItem = zod.object({
   "pledgedHours": zod.number(),
   "bio": zod.string(),
   "category": zod.string(),
+  "linkedinUrl": zod.string().nullish(),
+  "websiteUrl": zod.string().nullish(),
+  "contactEmail": zod.string().nullish(),
   "isDemo": zod.boolean().optional()
 })
 export const ListExpertsResponse = zod.array(ListExpertsResponseItem)
@@ -92,7 +95,10 @@ export const SaveExpertProfileBody = zod.object({
   "timezone": zod.string(),
   "availability": zod.string(),
   "pledgedHours": zod.number().min(saveExpertProfileBodyPledgedHoursMin),
-  "bio": zod.string().min(saveExpertProfileBodyBioMin)
+  "bio": zod.string().min(saveExpertProfileBodyBioMin),
+  "linkedinUrl": zod.string().nullish(),
+  "websiteUrl": zod.string().nullish(),
+  "contactEmail": zod.string().nullish()
 })
 
 export const SaveExpertProfileResponse = zod.object({
@@ -107,6 +113,9 @@ export const SaveExpertProfileResponse = zod.object({
   "pledgedHours": zod.number(),
   "bio": zod.string(),
   "category": zod.string(),
+  "linkedinUrl": zod.string().nullish(),
+  "websiteUrl": zod.string().nullish(),
+  "contactEmail": zod.string().nullish(),
   "isDemo": zod.boolean().optional()
 })
 

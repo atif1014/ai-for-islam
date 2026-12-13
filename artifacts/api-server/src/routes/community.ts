@@ -115,6 +115,9 @@ router.post("/community/experts", async (req, res): Promise<void> => {
     pledgedHours: profile.pledgedHours,
     bio: profile.bio,
     category: inferCategory(`${profile.profession} ${profile.skills.join(" ")}`),
+    linkedinUrl: profile.linkedinUrl?.trim() || null,
+    websiteUrl: profile.websiteUrl?.trim() || null,
+    contactEmail: profile.contactEmail?.trim() || null,
     isDemo: member.isDemo,
   };
   const [expert] = await db

@@ -29,6 +29,7 @@ import {
 import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing, TypewriterText } from '@/components/AiMatchingExperience';
+import { ShareRow } from '@/components/ShareRow';
 
 const CATEGORIES = [
   'All',
@@ -236,6 +237,7 @@ export function ProblemsPage() {
               <button className="card-action" onClick={() => setSelected(problem)}>
                 Inspect AI plan & take on <ArrowRight size={15} />
               </button>
+              <ShareRow title={problem.title} />
             </article>
           ))}
         </div>
@@ -295,6 +297,9 @@ export function ProblemsPage() {
               <div className="detail-panel">
                 <span className="overline">Problem in plain words</span>
                 <p>{liveSelected.description}</p>
+                <div style={{ marginTop: 12 }}>
+                  <ShareRow title={liveSelected.title} />
+                </div>
               </div>
 
               <div className="detail-two-col">

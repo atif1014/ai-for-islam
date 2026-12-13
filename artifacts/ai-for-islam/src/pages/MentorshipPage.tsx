@@ -25,6 +25,7 @@ import {
 import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
+import { EditorialImageCard } from '@/components/EditorialImageCard';
 
 const TRACKS = [
   'All tracks',
@@ -107,6 +108,14 @@ export function MentorshipPage() {
         arabic={SCRIPTURE.q20_114.arabic}
         translation={SCRIPTURE.q20_114.translation}
         source={SCRIPTURE.q20_114.reference}
+      />
+
+      <EditorialImageCard
+        src="/images/youth-mentorship.jpg"
+        alt="Muslim youth and university students coding together on laptops alongside an encouraging mentor in a dark navy innovation lab"
+        eyebrow="Intergenerational Mentorship"
+        caption="Small, high-trust cohorts pairing Muslim youth and emerging engineers with experienced practitioners across AI, law, medicine, and entrepreneurship."
+        aspect="21 / 8"
       />
 
       <div className="category-chip-bar" role="group" aria-label="Mentorship tracks">

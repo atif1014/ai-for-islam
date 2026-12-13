@@ -18,5 +18,11 @@ export interface Expert {
   pledgedHours: number;
   bio: string;
   category: string;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
   isDemo?: boolean;
 }

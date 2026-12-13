@@ -1,5 +1,5 @@
 import { createClerkClient } from "@clerk/backend";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   communityMembersTable,
   db,
@@ -414,6 +414,14 @@ const matchSeeds: Array<{ needKey: string; expertKey: string; status: string; ho
 ];
 
 export async function seedCommunityData(): Promise<void> {
+  // Ensure optional profile link columns exist in both dev and production databases
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS linkedin_url text`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS website_url text`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS contact_email text`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS linkedin_url text`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS website_url text`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS contact_email text`);
+
   const existingUsers = await clerkClient.users.getUserList({
     emailAddress: [DEMO_EMAIL],
     limit: 1,
@@ -463,6 +471,55 @@ export async function seedCommunityData(): Promise<void> {
     .insert(expertsTable)
     .values(expertSeeds.slice(1).map(({ seedKey, ...profile }) => ({ ...profile, seedKey })))
     .onConflictDoNothing();
+
+  // Seed clearly placeholder social/contact links on 5 example mentors (only if currently null)
+  const placeholderLinks: Array<{
+    seedKey: string;
+    linkedinUrl: string;
+    websiteUrl: string | null;
+    contactEmail: string | null;
+  }> = [
+    {
+      seedKey: "demo-judge",
+      linkedinUrl: "https://www.linkedin.com/in/example-mentor-design",
+      websiteUrl: "https://example.com",
+      contactEmail: "mentor@example.com",
+    },
+    {
+      seedKey: "expert-02",
+      linkedinUrl: "https://www.linkedin.com/in/example-mentor-ai",
+      websiteUrl: "https://example.com/ai-builder",
+      contactEmail: "ai-mentor@example.com",
+    },
+    {
+      seedKey: "expert-03",
+      linkedinUrl: "https://www.linkedin.com/in/example-mentor-health",
+      websiteUrl: null,
+      contactEmail: "health-mentor@example.com",
+    },
+    {
+      seedKey: "expert-04",
+      linkedinUrl: "https://www.linkedin.com/in/example-mentor-finance",
+      websiteUrl: "https://example.com/nonprofit-finance",
+      contactEmail: null,
+    },
+    {
+      seedKey: "expert-06",
+      linkedinUrl: "https://www.linkedin.com/in/example-mentor-legal",
+      websiteUrl: "https://example.com/legal-aid",
+      contactEmail: "legal-mentor@example.com",
+    },
+  ];
+  for (const item of placeholderLinks) {
+    await db.execute(sql`
+      UPDATE community_experts
+      SET
+        linkedin_url = COALESCE(linkedin_url, ${item.linkedinUrl}),
+        website_url = COALESCE(website_url, ${item.websiteUrl}),
+        contact_email = COALESCE(contact_email, ${item.contactEmail})
+      WHERE seed_key = ${item.seedKey}
+    `);
+  }
 
   const expertRows = await db
     .select({ id: expertsTable.id, seedKey: expertsTable.seedKey })

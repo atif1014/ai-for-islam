@@ -8,8 +8,8 @@ import { MotionConfig, motion } from 'framer-motion';
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import {
   ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, Check,
-  Clock3, Compass, FolderKanban, GraduationCap, HandHeart, HeartHandshake,
-  Languages, LayoutDashboard, Lightbulb, LogOut, MapPin, Menu, MessageCircle,
+  Clock3, Compass, FolderKanban, Globe, GraduationCap, HandHeart, HeartHandshake,
+  Languages, LayoutDashboard, Lightbulb, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle,
   Plus, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, X,
   CheckCircle2, CircleAlert, LoaderCircle,
 } from 'lucide-react';
@@ -35,6 +35,10 @@ import { AnimatedCounter } from '@/components/AnimatedCounter';
 import { ArabicVerseCard, PageTransition, ScrollReveal, editorialEase } from '@/components/MotionPrimitives';
 import { AiBriefSequence, RankedMatchCard } from '@/components/AiMatchingExperience';
 import { ImpactCategoryChart, LiveActivityFeed } from '@/components/ImpactVisuals';
+import { ConnectLinks } from '@/components/ConnectLinks';
+import { EditorialImageCard } from '@/components/EditorialImageCard';
+import { HowItWorksFlow, SkillsByFieldChart } from '@/components/Infographics';
+import { SITE_LINKS } from '@/data/links';
 import { SCRIPTURE } from '@/data/scripture';
 import {
   useMentorshipCircles,
@@ -147,17 +151,24 @@ function PublicFooter() {
     <div className="wrap footer-inner">
       <img className="footer-logo" src="/brand/ai-for-islam-lockup.png" alt="AI for Islam" />
       <div className="footer-center">
-        <span>Standing firm in justice (‘Adl). Caring for the earth (Khilafah). Moving from consumers to builders.</span>
+        <span>Every Muslim a builder. Establish justice.</span>
         <div className="footer-links">
           <Link href="/mission">Mission</Link>
           <Link href="/problems">Problems</Link>
           <Link href="/projects">Projects</Link>
           <Link href="/mentorship">Mentorship</Link>
-          <Link href="/experts">Experts</Link>
           <Link href="/impact">Impact</Link>
         </div>
+        <ConnectLinks compact />
       </div>
-      <Link href="/sign-up">Join the Ummah <ArrowRight size={15} /></Link>
+      <a
+        href={SITE_LINKS.website}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="footer-back-link"
+      >
+        Back to aiforislam.com <ArrowUpRight size={14} />
+      </a>
     </div>
   </footer>;
 }
@@ -213,7 +224,7 @@ function Landing() {
       </ScrollReveal>
     </section>
 
-    {/* 2. How It Works (4 steps) */}
+    {/* 2. How It Works (5-node animated flow infographic) */}
     <section className="how-section wrap" id="how-it-works">
       <ScrollReveal>
         <div className="section-intro">
@@ -222,19 +233,21 @@ function Landing() {
           <p>Whether a masjid faces a zoning dispute, a community center needs AI tools, or a youth team needs ML mentorship—our AI structures the path and rallies the right people.</p>
         </div>
       </ScrollReveal>
-      <div className="steps steps-four">
-        <ScrollReveal delay={0.04}>
-          <Step n="01" title="Bring a problem" text="Post any community, legal, AI, health, zakat, or environmental challenge in plain language." icon={<Lightbulb size={20} />} />
-        </ScrollReveal>
-        <ScrollReveal delay={0.1}>
-          <Step n="02" title="AI breaks it down" text="AI generates a clear summary, root causes, a step-by-step plan, and required skills." icon={<WandSparkles size={20} />} />
-        </ScrollReveal>
-        <ScrollReveal delay={0.16}>
-          <Step n="03" title="Matched with experts" text="Ranked Muslim professionals and mentors are recommended with transparent reasons." icon={<Sparkles size={20} />} />
-        </ScrollReveal>
-        <ScrollReveal delay={0.22}>
-          <Step n="04" title="Solved together" text="Solvers take on the problem, mentor project teams, and record verified impact hours." icon={<HandHeart size={20} />} />
-        </ScrollReveal>
+      <HowItWorksFlow />
+
+      <div className="editorial-photo-grid">
+        <EditorialImageCard
+          src="/images/collab-network.jpg"
+          alt="Diverse Muslim professionals—doctors, engineers, lawyers, and educators—collaborating around a glowing cyan AI network table"
+          eyebrow="Ummah Intelligence Network"
+          caption="Engineers, physicians, attorneys, educators, and scholars collaborating in one high-trust AI workspace."
+        />
+        <EditorialImageCard
+          src="/images/ai-girih-network.jpg"
+          alt="Futuristic cyan and electric-blue neural network interwoven with Islamic geometric girih line-work on deep midnight navy"
+          eyebrow="Ethical AI · Sacred Geometry"
+          caption="Modern machine intelligence grounded in timeless Islamic principles of justice (‘Adl) and stewardship (Khilafah)."
+        />
       </div>
     </section>
 
@@ -326,12 +339,23 @@ function Landing() {
             <p className="impact-subtitle">Live counts across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah.</p>
           </div>
           <div className="impact-metrics impact-metrics-six">
-            <Metric value={overview.data?.problemsSolved ?? 3} label="problems solved" />
-            <Metric value={overview.data?.activeProjects ?? 8} label="active projects" />
-            <Metric value={overview.data?.mentorshipMatches ?? 62} label="mentorship matches" />
-            <Metric value={overview.data?.expertsJoined ?? 20} label="experts joined" />
-            <Metric value={overview.data?.hoursPledged ?? 158} label="hours pledged" />
-            <Metric value={overview.data?.hoursGiven ?? 17} label="hours given" />
+            {overview.isLoading ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <div className="metric" key={i}>
+                  <span className="skeleton-line w-20" style={{ height: 34, marginBottom: 8 }} />
+                  <span className="skeleton-line w-24" style={{ height: 11 }} />
+                </div>
+              ))
+            ) : (
+              <>
+                <Metric value={overview.data?.problemsSolved ?? 0} label="problems solved" />
+                <Metric value={overview.data?.problemsTotal ?? 0} label="problems posted" />
+                <Metric value={overview.data?.activeProjects ?? 0} label="active projects" />
+                <Metric value={overview.data?.mentorshipCircles ?? 0} label="mentorship circles" />
+                <Metric value={overview.data?.expertsJoined ?? 0} label="experts joined" />
+                <Metric value={overview.data?.hoursPledged ?? 0} label="hours pledged" />
+              </>
+            )}
           </div>
         </div>
 
@@ -416,6 +440,28 @@ function Landing() {
       </ScrollReveal>
     </section>
 
+    {/* 9. Connect Section */}
+    <section className="connect-band wrap" id="connect">
+      <div className="connect-panel">
+        <div>
+          <span className="eyebrow">Connect with AI for Islam</span>
+          <h2>Stay close to the builders.</h2>
+          <p>Explore the main AI for Islam portal, share community challenges, and follow our upcoming channels as the global Muslim AI network grows.</p>
+        </div>
+        <div className="connect-actions-col">
+          <ConnectLinks />
+          <a
+            href={SITE_LINKS.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="button button-outline"
+          >
+            Back to aiforislam.com <ArrowUpRight size={15} />
+          </a>
+        </div>
+      </div>
+    </section>
+
     <PublicFooter />
   </main>;
 }
@@ -491,6 +537,17 @@ function DashboardPage() {
   const problems = useProblems();
   const projects = useProjects();
 
+  const skillsByField = (() => {
+    const counts = new Map<string, number>();
+    for (const exp of experts.data ?? []) {
+      counts.set(exp.category, (counts.get(exp.category) ?? 0) + 1);
+    }
+    const entries = [...counts.entries()]
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count);
+    return entries.length > 0 ? entries : (overview.data?.categories ?? []);
+  })();
+
   return <div>
     <PageHeading eyebrow="Public Impact Dashboard" title="Justice & service in numbers." description="Real-time metrics across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah." action={<div className="hero-actions" style={{ margin: 0 }}><Link href="/problems" className="button button-primary"><Plus size={16} /> Bring a problem</Link><Link href="/needs" className="button button-outline">Post a skill need</Link></div>} />
 
@@ -515,14 +572,22 @@ function DashboardPage() {
 
       <section className="panel">
         <div className="panel-heading">
+          <div><span className="overline">Expert distribution</span><h2>Skills by field</h2></div>
+          <span className="live-indicator"><i /> {experts.data?.length ?? 0} experts</span>
+        </div>
+        <SkillsByFieldChart data={skillsByField} />
+      </section>
+    </div>
+
+    <div className="dashboard-columns" style={{ marginTop: 24 }}>
+      <section className="panel">
+        <div className="panel-heading">
           <div><span className="overline">Community pulse</span><h2>Live activity feed</h2></div>
           <span className="live-indicator"><i /> Active</span>
         </div>
         <LiveActivityFeed experts={experts.data ?? []} needs={needs.data ?? []} limit={6} />
       </section>
-    </div>
 
-    <div className="dashboard-columns" style={{ marginTop: 24 }}>
       <section className="panel">
         <div className="panel-heading"><div><span className="overline">Problems Board</span><h2>Urgent community problems</h2></div><Link href="/problems" className="subtle-link">All problems <ArrowRight size={14} /></Link></div>
         <div className="mini-list">
@@ -536,7 +601,9 @@ function DashboardPage() {
           ))}
         </div>
       </section>
+    </div>
 
+    <div style={{ marginTop: 24 }}>
       <section className="panel">
         <div className="panel-heading"><div><span className="overline">Projects Showcase</span><h2>Top Muslim AI projects</h2></div><Link href="/projects" className="subtle-link">All projects <ArrowRight size={14} /></Link></div>
         <div className="mini-list">
@@ -698,16 +765,19 @@ function ExpertsPage() {
   const [availability, setAvailability] = useState('');
   const [pledgedHours, setPledgedHours] = useState('4');
   const [bio, setBio] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
   const currentExpert = list.data?.find(expert => expert.id === session.data?.expertId);
-  const beginEdit = () => { setName(currentExpert?.name || session.data?.name || ''); setProfession(currentExpert?.profession || ''); setSkills(currentExpert?.skills.join(', ') || ''); setLanguages(currentExpert?.languages.join(', ') || 'English'); setLocation(currentExpert?.location || ''); setTimezone(currentExpert?.timezone || ''); setAvailability(currentExpert?.availability || ''); setPledgedHours(String(currentExpert?.pledgedHours || 4)); setBio(currentExpert?.bio || ''); setEditing(true); };
-  const submit = (event: FormEvent) => { event.preventDefault(); const data: ExpertInput = { name, profession, skills: skills.split(',').map(v => v.trim()).filter(Boolean), languages: languages.split(',').map(v => v.trim()).filter(Boolean), location, timezone, availability, pledgedHours: Number(pledgedHours), bio }; save.mutate({ data }, { onSuccess: () => { client.invalidateQueries({ queryKey: getListExpertsQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunitySessionQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunityImpactQueryKey() }); setEditing(false); } }); };
+  const beginEdit = () => { setName(currentExpert?.name || session.data?.name || ''); setProfession(currentExpert?.profession || ''); setSkills(currentExpert?.skills.join(', ') || ''); setLanguages(currentExpert?.languages.join(', ') || 'English'); setLocation(currentExpert?.location || ''); setTimezone(currentExpert?.timezone || ''); setAvailability(currentExpert?.availability || ''); setPledgedHours(String(currentExpert?.pledgedHours || 4)); setBio(currentExpert?.bio || ''); setLinkedinUrl(currentExpert?.linkedinUrl || ''); setWebsiteUrl(currentExpert?.websiteUrl || ''); setContactEmail(currentExpert?.contactEmail || ''); setEditing(true); };
+  const submit = (event: FormEvent) => { event.preventDefault(); const data: ExpertInput = { name, profession, skills: skills.split(',').map(v => v.trim()).filter(Boolean), languages: languages.split(',').map(v => v.trim()).filter(Boolean), location, timezone, availability, pledgedHours: Number(pledgedHours), bio, linkedinUrl: linkedinUrl.trim() || null, websiteUrl: websiteUrl.trim() || null, contactEmail: contactEmail.trim() || null }; save.mutate({ data }, { onSuccess: () => { client.invalidateQueries({ queryKey: getListExpertsQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunitySessionQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunityImpactQueryKey() }); setEditing(false); } }); };
   const experts = (list.data ?? []).filter(expert => `${expert.name} ${expert.profession} ${expert.skills.join(' ')} ${expert.category} ${expert.location}`.toLowerCase().includes(search.toLowerCase()));
   return <div>
     <PageHeading eyebrow="Knowledge in service" title="Expert Directory" description="Meet the Muslim professionals, scholars, doctors, lawyers, and engineers pledging their time as sadaqah." action={isSignedIn ? <Button variant="primary" onClick={beginEdit}><Plus size={16} />{currentExpert ? 'Edit your profile' : 'Offer your skills'}</Button> : <Link href="/sign-in?demo=1" className="button button-primary"><Plus size={16} /> Sign in to join directory</Link>} />
     <div className="directory-callout"><span className="callout-star">۞</span><div><b>Your expertise is an amanah.</b><span>Create a profile so AI can connect you with community problems, projects, and youth mentees.</span></div>{isSignedIn ? <Button variant="primary" onClick={beginEdit}>{currentExpert ? 'Update profile' : 'Create your profile'} <ArrowRight size={15} /></Button> : <Link href="/sign-up" className="button button-primary">Join as an expert <ArrowRight size={15} /></Link>}</div>
     <div className="toolbar"><label className="search-field"><Search size={17} /><input aria-label="Search experts" placeholder="Search a skill, profession, or place…" value={search} onChange={e => setSearch(e.target.value)} /></label><span className="result-count">{experts.length} {experts.length === 1 ? 'expert' : 'experts'} sharing</span></div>
-    {list.isLoading ? <LoadingBlock /> : list.isError ? <QueryError retry={() => list.refetch()} /> : experts.length ? <div className="expert-grid">{experts.map(expert => <article className="expert-card" key={expert.id}><div className="expert-top"><span className="expert-avatar">{expert.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span><span className="expert-category">{expert.category}</span></div><h2>{expert.name}</h2><p className="expert-profession">{expert.profession}</p><p className="expert-bio">{expert.bio}</p><div className="skill-tags">{expert.skills.slice(0, 5).map(skill => <span key={skill}>{skill}</span>)}</div><div className="expert-meta"><span><MapPin size={14} />{expert.location || 'Location flexible'}</span><span><Languages size={14} />{expert.languages.join(', ')}</span></div><div className="expert-footer"><span><Clock3 size={14} />{expert.pledgedHours} hrs pledged</span><span>{expert.availability || 'Open to connect'}</span></div></article>)}</div> : <EmptyState title="No profiles found" body="Try another search, or be the first to share your expertise." />}
-    {editing && <Modal title={currentExpert ? 'Update your profile' : 'Share your skills'} eyebrow="A profile that opens doors" onClose={() => setEditing(false)}><form className="form-stack" onSubmit={submit}><div className="form-grid"><label className="form-label">Your name<input required minLength={2} className="field" value={name} onChange={e => setName(e.target.value)} /></label><label className="form-label">Profession<input required minLength={2} className="field" placeholder="Product designer" value={profession} onChange={e => setProfession(e.target.value)} /></label></div><label className="form-label">Skills<input required className="field" placeholder="Research, UX, facilitation" value={skills} onChange={e => setSkills(e.target.value)} /><small>Separate skills with commas.</small></label><div className="form-grid"><label className="form-label">Languages<input required className="field" value={languages} onChange={e => setLanguages(e.target.value)} /></label><label className="form-label">Location<input className="field" placeholder="City or remote" value={location} onChange={e => setLocation(e.target.value)} /></label></div><div className="form-grid"><label className="form-label">Timezone<input className="field" placeholder="e.g. America/Toronto" value={timezone} onChange={e => setTimezone(e.target.value)} /></label><label className="form-label">Hours you can pledge<input required type="number" min="1" className="field" value={pledgedHours} onChange={e => setPledgedHours(e.target.value)} /></label></div><div className="form-grid"><label className="form-label">Availability<input className="field" placeholder="Evenings, weekends…" value={availability} onChange={e => setAvailability(e.target.value)} /></label><div className="form-label">Area of work<div className="field field-readonly">{currentExpert?.category || 'Based on your profession and skills'}</div><small>Your category is aligned with the skills you share.</small></div></div><label className="form-label">A little about how you can help<textarea required minLength={10} rows={3} className="field" value={bio} onChange={e => setBio(e.target.value)} placeholder="What do you enjoy helping with?" /></label>{save.isError && <div role="alert" className="form-error">We couldn’t save your profile. Please try again.</div>}<div className="modal-actions"><Button type="button" variant="quiet" onClick={() => setEditing(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? <LoaderCircle className="spin" size={16} /> : <Check size={15} />} Save profile</Button></div></form></Modal>}
+    {list.isLoading ? <LoadingBlock /> : list.isError ? <QueryError retry={() => list.refetch()} /> : experts.length ? <div className="expert-grid">{experts.map(expert => <article className="expert-card" key={expert.id}><div className="expert-top"><span className="expert-avatar">{expert.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span><span className="expert-category">{expert.category}</span></div><h2>{expert.name}</h2><p className="expert-profession">{expert.profession}</p><p className="expert-bio">{expert.bio}</p><div className="skill-tags">{expert.skills.slice(0, 5).map(skill => <span key={skill}>{skill}</span>)}</div>{(expert.linkedinUrl || expert.websiteUrl || expert.contactEmail) && <div className="expert-social-links">{expert.linkedinUrl && <a href={expert.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label={`${expert.name} on LinkedIn`} className="expert-social-btn"><Linkedin size={12} /> LinkedIn</a>}{expert.websiteUrl && <a href={expert.websiteUrl} target="_blank" rel="noopener noreferrer" aria-label={`${expert.name} website`} className="expert-social-btn"><Globe size={12} /> Website</a>}{expert.contactEmail && <a href={`mailto:${expert.contactEmail}`} aria-label={`Email ${expert.name}`} className="expert-social-btn"><Mail size={12} /> Email</a>}</div>}<div className="expert-meta"><span><MapPin size={14} />{expert.location || 'Location flexible'}</span><span><Languages size={14} />{expert.languages.join(', ')}</span></div><div className="expert-footer"><span><Clock3 size={14} />{expert.pledgedHours} hrs pledged</span><span>{expert.availability || 'Open to connect'}</span></div></article>)}</div> : <EmptyState title="No profiles found" body="Try another search, or be the first to share your expertise." />}
+    {editing && <Modal title={currentExpert ? 'Update your profile' : 'Share your skills'} eyebrow="A profile that opens doors" onClose={() => setEditing(false)}><form className="form-stack" onSubmit={submit}><div className="form-grid"><label className="form-label">Your name<input required minLength={2} className="field" value={name} onChange={e => setName(e.target.value)} /></label><label className="form-label">Profession<input required minLength={2} className="field" placeholder="Product designer" value={profession} onChange={e => setProfession(e.target.value)} /></label></div><label className="form-label">Skills<input required className="field" placeholder="Research, UX, facilitation" value={skills} onChange={e => setSkills(e.target.value)} /><small>Separate skills with commas.</small></label><div className="form-grid"><label className="form-label">Languages<input required className="field" value={languages} onChange={e => setLanguages(e.target.value)} /></label><label className="form-label">Location<input className="field" placeholder="City or remote" value={location} onChange={e => setLocation(e.target.value)} /></label></div><div className="form-grid"><label className="form-label">Timezone<input className="field" placeholder="e.g. America/Toronto" value={timezone} onChange={e => setTimezone(e.target.value)} /></label><label className="form-label">Hours you can pledge<input required type="number" min="1" className="field" value={pledgedHours} onChange={e => setPledgedHours(e.target.value)} /></label></div><div className="form-grid"><label className="form-label">Availability<input className="field" placeholder="Evenings, weekends…" value={availability} onChange={e => setAvailability(e.target.value)} /></label><div className="form-label">Area of work<div className="field field-readonly">{currentExpert?.category || 'Based on your profession and skills'}</div><small>Your category is aligned with the skills you share.</small></div></div><div className="form-grid"><label className="form-label">LinkedIn URL (optional)<input type="url" className="field" placeholder="https://www.linkedin.com/in/your-handle" value={linkedinUrl} onChange={e => setLinkedinUrl(e.target.value)} /></label><label className="form-label">Website URL (optional)<input type="url" className="field" placeholder="https://your-site.com" value={websiteUrl} onChange={e => setWebsiteUrl(e.target.value)} /></label></div><label className="form-label">Contact email (optional)<input type="email" className="field" placeholder="you@example.com" value={contactEmail} onChange={e => setContactEmail(e.target.value)} /></label><label className="form-label">A little about how you can help<textarea required minLength={10} rows={3} className="field" value={bio} onChange={e => setBio(e.target.value)} placeholder="What do you enjoy helping with?" /></label>{save.isError && <div role="alert" className="form-error">We couldn’t save your profile. Please try again.</div>}<div className="modal-actions"><Button type="button" variant="quiet" onClick={() => setEditing(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? <LoaderCircle className="spin" size={16} /> : <Check size={15} />} Save profile</Button></div></form></Modal>}
   </div>;
 }
 
