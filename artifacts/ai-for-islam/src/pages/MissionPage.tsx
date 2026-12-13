@@ -17,12 +17,12 @@ import { EditorialImageCard } from '@/components/EditorialImageCard';
 
 const coreValues = [
   {
-    name: 'Justice',
-    arabicName: 'العدل · ‘Adl',
-    icon: Scale,
+    name: 'Knowledge',
+    arabicName: 'العلم · ‘Ilm',
+    icon: BookOpen,
     summary:
-      'Standing firmly for truth, fairness, and dignity—even when it is inconvenient—and building technology that defends the vulnerable.',
-    quote: SCRIPTURE.q4_135,
+      'Pursuing deep technical mastery alongside timeless Islamic wisdom so our youth lead with both intellect and integrity.',
+    quote: SCRIPTURE.q20_114,
   },
   {
     name: 'Stewardship',
@@ -31,22 +31,6 @@ const coreValues = [
     summary:
       'Honoring our sacred trust as caretakers of this earth—protecting communities, resources, and future generations with active responsibility.',
     quote: SCRIPTURE.q2_30,
-  },
-  {
-    name: 'Trust',
-    arabicName: 'الأمانة · Amanah',
-    icon: ShieldCheck,
-    summary:
-      'Treating every skill, dataset, community problem, and donor dollar as a sacred trust upheld by clear moral balance.',
-    quote: SCRIPTURE.q57_25,
-  },
-  {
-    name: 'Excellence',
-    arabicName: 'الإحسان · Ihsan',
-    icon: Sparkles,
-    summary:
-      'Refusing mediocrity in what we build for the Ummah—bringing world-class engineering, scholarship, and compassion together.',
-    quote: SCRIPTURE.q16_90,
   },
   {
     name: 'Service',
@@ -65,12 +49,28 @@ const coreValues = [
     quote: SCRIPTURE.q5_2,
   },
   {
-    name: 'Knowledge',
-    arabicName: 'العلم · ‘Ilm',
-    icon: BookOpen,
+    name: 'Excellence',
+    arabicName: 'الإحسان · Ihsan',
+    icon: Sparkles,
     summary:
-      'Pursuing deep technical mastery alongside timeless Islamic wisdom so our youth lead with both intellect and integrity.',
-    quote: SCRIPTURE.q20_114,
+      'Refusing mediocrity in what we build for the Ummah—bringing world-class engineering, scholarship, and compassion together.',
+    quote: SCRIPTURE.q16_90,
+  },
+  {
+    name: 'Trust',
+    arabicName: 'الأمانة · Amanah',
+    icon: ShieldCheck,
+    summary:
+      'Treating every skill, dataset, community problem, and donor dollar as a sacred trust upheld by clear moral balance.',
+    quote: SCRIPTURE.q57_25,
+  },
+  {
+    name: 'Justice',
+    arabicName: 'العدل · ‘Adl',
+    icon: Scale,
+    summary:
+      'Standing firmly for truth, fairness, and dignity—even when it is inconvenient—and building technology that defends the vulnerable.',
+    quote: SCRIPTURE.q4_135,
   },
 ];
 
@@ -80,11 +80,11 @@ export function MissionPage() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">Who we are · Identity & Purpose</span>
-          <h1>Built for justice. Rooted in stewardship.</h1>
+          <h1>Empowering Muslims to build with AI and serve the Ummah.</h1>
           <p>
-            AI for Islam exists to establish justice (‘Adl) and mobilize every Muslim as an active
-            caretaker (khalifah) of this earth—using artificial intelligence, scholarship, and
-            professional expertise in service of the Ummah and all humanity.
+            AI for Islam brings Muslim youth, scholars and professionals together to use AI,
+            knowledge and skills in service of the Ummah and all humanity — moving from consumers
+            of technology to builders, and from bystanders to caretakers (khalifah) of this earth.
           </p>
         </div>
         <Link href="/problems" className="button button-primary">
@@ -101,22 +101,23 @@ export function MissionPage() {
             <div>
               <span className="overline overline-cyan">Our Mission</span>
               <h2>
-                Empowering Muslims to establish <em>justice & care for the earth.</em>
+                Connect Muslim professionals, scholars &amp; youth to <em>share skills and build together.</em>
               </h2>
               <p>
-                We empower Muslims to use AI, sacred and worldly knowledge, and professional
-                expertise to establish justice (‘Adl), serve the Ummah, solve real community
-                challenges, and fulfill our stewardship of the earth.
+                We connect Muslim professionals, scholars and youth to share skills, mentor the
+                next generation, and use AI, sacred and worldly knowledge to solve real community
+                problems — guided by Islamic values.
               </p>
             </div>
             <div className="mission-divider" />
             <div>
               <span className="overline">Our Vision</span>
-              <h3>From consumers of technology to builders, innovators & leaders.</h3>
+              <h3>An Ummah where every Muslim is a builder and a caretaker of the earth.</h3>
               <p>
-                We envision a generation of Muslims who no longer passively consume technology built
-                without their values—but instead build ethical AI, mentor youth, strengthen
-                institutions, and solve urgent civic, legal, health, and environmental problems.
+                We envision an Ummah that no longer passively consumes technology built without its
+                values — where every Muslim uses AI and their God-given gifts to build ethical
+                tools, mentor youth, strengthen institutions and serve humanity, standing for
+                justice and caring for the earth.
               </p>
             </div>
           </div>
@@ -225,8 +226,8 @@ export function MissionPage() {
         <div>
           <span className="overline overline-cyan">Put your skills in motion</span>
           <h2>
-            Stand for justice.<br />
-            <em>Build for the Ummah.</em>
+            Build with AI.<br />
+            <em>Serve the Ummah.</em>
           </h2>
           <p>
             Bring a community problem to solve, back a Muslim AI project, or mentor the next

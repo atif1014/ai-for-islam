@@ -97,7 +97,7 @@ function Button({ children, className = '', variant = 'primary', ...props }: But
 function Brand({ light = false }: { light?: boolean }) {
   return <Link href="/" className={`brand ${light ? 'brand-light' : ''}`} aria-label="AI for Islam home">
     <span className="brand-mark" aria-hidden="true"><img src="/brand/ai-for-islam-icon.png" alt="" /></span>
-    <span className="brand-words"><b>AI for Islam</b><small>JUSTICE · STEWARDSHIP · AI</small></span>
+    <span className="brand-words"><b>AI for Islam</b><small>KNOWLEDGE · SERVICE · AI</small></span>
   </Link>;
 }
 
@@ -151,7 +151,7 @@ function PublicFooter() {
     <div className="wrap footer-inner">
       <img className="footer-logo" src="/brand/ai-for-islam-lockup.png" alt="AI for Islam" />
       <div className="footer-center">
-        <span>Every Muslim a builder. Establish justice.</span>
+        <span>Every Muslim a builder. Serving the Ummah with AI.</span>
         <div className="footer-links">
           <Link href="/mission">Mission</Link>
           <Link href="/problems">Problems</Link>
@@ -193,12 +193,12 @@ function Landing() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.72, ease: editorialEase }}
       >
-        <div className="eyebrow"><span className="eyebrow-dot" /> Justice (‘Adl) · Stewardship (Khilafah) · AI for the Ummah</div>
-        <h1>Standing for justice.<br /><em>Caretakers of this earth.</em></h1>
+        <div className="eyebrow"><span className="eyebrow-dot" /> AI for the Ummah · Knowledge · Skills · Service</div>
+        <h1>Muslims who build with AI.<br /><em>From consumers to builders.</em></h1>
         <p className="hero-lede">
-          Every Muslim is an activist whose primary calling is to establish justice and care for this earth.
-          AI for Islam brings together scholars, engineers, lawyers, doctors, and youth to solve real
-          community problems, build Muslim AI projects, and mentor the next generation.
+          AI for Islam empowers Muslim youth, scholars, doctors, engineers, lawyers and educators to use
+          AI, knowledge and skills to serve the Ummah — sharing skills, mentoring the next generation,
+          and solving real community problems. Justice and stewardship of the earth guide everything we build.
         </p>
         <div className="hero-actions">
           <Link href="/problems" className="button button-primary button-large">Bring a problem <ArrowRight size={17} /></Link>
@@ -246,7 +246,7 @@ function Landing() {
           src="/images/ai-girih-network.jpg"
           alt="Futuristic cyan and electric-blue neural network interwoven with Islamic geometric girih line-work on deep midnight navy"
           eyebrow="Ethical AI · Sacred Geometry"
-          caption="Modern machine intelligence grounded in timeless Islamic principles of justice (‘Adl) and stewardship (Khilafah)."
+          caption="Modern machine intelligence grounded in timeless Islamic principles of knowledge, service and stewardship (Khilafah), alongside justice (‘Adl)."
         />
       </div>
     </section>
@@ -335,7 +335,7 @@ function Landing() {
         <div className="impact-strip-inner">
           <div>
             <span className="overline overline-cyan">Live Ummah Impact Dashboard</span>
-            <h2>Justice & stewardship, measured.</h2>
+            <h2>Service &amp; impact, measured.</h2>
             <p className="impact-subtitle">Live counts across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah.</p>
           </div>
           <div className="impact-metrics impact-metrics-six">
@@ -425,7 +425,7 @@ function Landing() {
         <div>
           <span className="eyebrow">Every Muslim is a caretaker</span>
           <h2>Plant the sapling. <em>Build what endures.</em></h2>
-          <p>Our mission begins with justice and stewardship. Read our full Mission & Vision to see the seven Qur’anic and Prophetic principles guiding AI for Islam.</p>
+          <p>Our mission is to empower Muslims to build with AI in service of the Ummah. Read our full Mission &amp; Vision to see the seven Qur’anic and Prophetic principles — including justice and stewardship — that guide AI for Islam.</p>
           <ArabicVerseCard
             compact
             arabic={SCRIPTURE.h_adab_479.arabic}
@@ -549,7 +549,7 @@ function DashboardPage() {
   })();
 
   return <div>
-    <PageHeading eyebrow="Public Impact Dashboard" title="Justice & service in numbers." description="Real-time metrics across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah." action={<div className="hero-actions" style={{ margin: 0 }}><Link href="/problems" className="button button-primary"><Plus size={16} /> Bring a problem</Link><Link href="/needs" className="button button-outline">Post a skill need</Link></div>} />
+    <PageHeading eyebrow="Public Impact Dashboard" title="Service & impact in numbers." description="Real-time metrics across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah." action={<div className="hero-actions" style={{ margin: 0 }}><Link href="/problems" className="button button-primary"><Plus size={16} /> Bring a problem</Link><Link href="/needs" className="button button-outline">Post a skill need</Link></div>} />
 
     {overview.isLoading ? <LoadingBlock /> : overview.isError ? <QueryError retry={() => overview.refetch()} /> : <div className="stats-grid stats-grid-six">
       <StatCard label="Problems solved" value={overview.data?.problemsSolved ?? 0} note={`${overview.data?.problemsInProgress ?? 0} in progress · ${overview.data?.problemsTotal ?? 0} total`} icon={<Scale />} />
@@ -812,12 +812,12 @@ function RoadmapPage() {
     { n: '04', title: 'Community problem-solving projects', tag: 'Live now', icon: <Compass size={20} />, text: 'Turn masjid, legal, health, and environmental problems into open-source community tools built together.', meta: 'Rooted in real needs · Built together' },
   ];
   return <div>
-    <PageHeading eyebrow="A longer horizon" title="Grow into builders." description="Raising a generation of Muslim innovators who establish justice and care for the earth." />
+    <PageHeading eyebrow="A longer horizon" title="Grow into builders." description="Raising a generation of Muslim innovators who serve the Ummah and care for the earth." />
     <div className="roadmap-intro">
       <div className="roadmap-intro-art islamic-pattern"><img src="/brand/ai-for-islam-lockup.png" alt="AI for Islam" /></div>
       <div>
         <span className="overline overline-cyan">The moonshot vision</span>
-        <h2>From AI consumers<br />to <em>builders for justice.</em></h2>
+        <h2>From AI consumers<br />to <em>builders for the Ummah.</em></h2>
         <p>Together we are building an enduring digital commons where scholarship, mentorship, and AI serve real human needs.</p>
         <span className="roadmap-note"><Sparkles size={15} /> An evolving vision, shaped by the Ummah</span>
       </div>
@@ -883,7 +883,7 @@ function JudgeOneClickButton() {
 function SignInPage() {
   return <div className="auth-page islamic-pattern">
     <div className="atmosphere-grain" aria-hidden="true" />
-    <div className="auth-brand"><Brand /><span>Stand for justice. Serve the Ummah.</span></div>
+    <div className="auth-brand"><Brand /><span>Build with AI. Serve the Ummah.</span></div>
     <div className="demo-access" style={{ width: 'min(440px, 100%)', marginBottom: 16 }}>
       <div className="demo-access-label"><span className="status-dot" /> FOR BUILDGOOD JUDGES · INSTANT ACCESS</div>
       <JudgeOneClickButton />
@@ -917,7 +917,7 @@ function ClerkRoutes() {
     variables: { colorPrimary: '#00D9F5', colorForeground: '#f2f7ff', colorMutedForeground: '#9db1d4', colorDanger: '#ff7793', colorBackground: '#0b1433', colorInput: '#111d43', colorInputForeground: '#f2f7ff', colorNeutral: '#c5d2ed', fontFamily: 'Plus Jakarta Sans, sans-serif', borderRadius: '12px' },
     elements: { rootBox: 'w-full flex justify-center', cardBox: 'bg-[#0b1433] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl', card: '!shadow-none !border-0 !bg-transparent !rounded-none', footer: '!shadow-none !border-0 !bg-transparent !rounded-none', headerTitle: 'text-[#f2f7ff] font-bold', headerSubtitle: 'text-[#9db1d4]', socialButtonsBlockButtonText: 'text-[#f2f7ff] font-semibold', formFieldLabel: 'text-[#dce7ff] font-semibold', footerActionLink: 'text-[#7feff2] font-semibold', footerActionText: 'text-[#9db1d4]', dividerText: 'text-[#9db1d4]', identityPreviewEditButton: 'text-[#7feff2]', formFieldSuccessText: 'text-[#7feff2]', alertText: 'text-[#ff7793]', logoBox: 'mb-2', logoImage: 'max-h-10', socialButtonsBlockButton: 'border-[#243768] rounded-xl', formButtonPrimary: 'bg-[#00c5e3] text-[#050a1f] hover:bg-[#37e7fb] font-semibold rounded-xl', formFieldInput: 'bg-[#111d43] border-[#29477c] text-[#f2f7ff] rounded-xl', footerAction: 'bg-transparent', dividerLine: 'bg-[#243768]', alert: 'rounded-xl', otpCodeFieldInput: 'rounded-lg', formFieldRow: 'mb-4', main: 'text-[#f2f7ff]' },
   };
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in and stand for justice & service.' } }, signUp: { start: { title: 'Join AI for Islam', subtitle: 'Use your skills and AI to strengthen the Ummah.' } } }} routerPush={to => setLocation(stripBase(to))} routerReplace={to => setLocation(stripBase(to), { replace: true })}>
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to build with AI and serve the Ummah.' } }, signUp: { start: { title: 'Join AI for Islam', subtitle: 'Use your skills and AI to strengthen the Ummah.' } } }} routerPush={to => setLocation(stripBase(to))} routerReplace={to => setLocation(stripBase(to), { replace: true })}>
     <ClerkCacheInvalidator />
     <Switch>
       <Route path="/" component={HomeRedirect} />

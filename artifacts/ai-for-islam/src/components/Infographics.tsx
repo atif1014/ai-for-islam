@@ -128,7 +128,7 @@ export function ConsumersToBuildersJourney() {
             From consumers to <em>builders &amp; leaders.</em>
           </h2>
         </div>
-        <p>Every member moves along an intentional path from passive tech user to active steward of justice.</p>
+        <p>Every member moves along an intentional path from passive tech user to active builder, mentor, and steward.</p>
       </div>
 
       <div className="journey-track" role="list">
