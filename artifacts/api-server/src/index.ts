@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { seedCommunityData } from "./lib/community-seed";
 import { seedPlatformData } from "./lib/platform-seed";
+import { seedResourcesData, verifyDirectoryLinks } from "./lib/resources-seed";
 
 const rawPort = process.env["PORT"];
 
@@ -20,6 +21,7 @@ if (Number.isNaN(port) || port <= 0) {
 async function start(): Promise<void> {
   await seedCommunityData();
   await seedPlatformData();
+  await seedResourcesData();
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
@@ -27,6 +29,10 @@ async function start(): Promise<void> {
     }
 
     logger.info({ port }, "Server listening");
+    // Run directory link verification in the background at most once per 24h
+    void verifyDirectoryLinks({ force: false }).catch((verifyErr: unknown) => {
+      logger.warn({ err: verifyErr }, "Background directory verification encountered an error");
+    });
   });
 }
 

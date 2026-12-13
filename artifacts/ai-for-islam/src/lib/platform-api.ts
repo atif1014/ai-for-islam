@@ -26,7 +26,137 @@ export interface PlatformOverview {
   activeProjects: number;
   mentorshipCircles: number;
   mentorshipMatches: number;
+  toolsCount?: number;
+  directoryVerified?: number;
+  directoryTotal?: number;
   categories: Array<{ category: string; count: number }>;
+}
+
+export interface AiToolItem {
+  id: number;
+  name: string;
+  url: string;
+  category: string;
+  description: string;
+  departments: string[];
+  logoSlug: string | null;
+  verifiedAt: string;
+  sortOrder: number;
+}
+
+export interface DirectoryLinkItem {
+  id: number;
+  department: string;
+  name: string;
+  url: string;
+  description: string;
+  https: boolean;
+  statusCode: number | null;
+  verified: boolean;
+  verifiedAt: string | null;
+}
+
+export interface DirectoryStats {
+  totalVerified: number;
+  totalLinks: number;
+  departmentCount: number;
+  lastVerifiedAt: string | null;
+  departments: Array<{
+    department: string;
+    verifiedCount: number;
+    totalCount: number;
+  }>;
+}
+
+export interface SystemHealth {
+  status: string;
+  db: 'connected' | 'error';
+  time: string;
+  commit: string;
+  commitDate: string;
+  uptimeSeconds: number;
+}
+
+export interface SystemStatus {
+  status: string;
+  db: 'connected' | 'error';
+  time: string;
+  uptimeSeconds: number;
+  commit: string;
+  commitDate: string;
+  counts?: {
+    experts: number;
+    problems: number;
+    projects: number;
+    mentorshipCircles: number;
+    directoryVerified: number;
+    directoryTotal: number;
+    tools: number;
+  };
+  lastDirectoryVerification?: string | null;
+  error?: string;
+}
+
+const rootApiBase = `${import.meta.env.BASE_URL}api`;
+
+async function rootApiJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${rootApiBase}${path}`, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(body.error || `Request failed (${res.status})`);
+  }
+  return body as T;
+}
+
+export function useAiTools(params?: { category?: string; q?: string; limit?: number }) {
+  const search = new URLSearchParams();
+  if (params?.category && params.category !== 'All') search.set('category', params.category);
+  if (params?.q?.trim()) search.set('q', params.q.trim());
+  if (params?.limit) search.set('limit', String(params.limit));
+  const qs = search.toString();
+  return useQuery<{ total: number; tools: AiToolItem[] }>({
+    queryKey: ['resources', 'tools', params?.category ?? 'All', params?.q ?? '', params?.limit ?? 0],
+    queryFn: () => rootApiJson(`/tools${qs ? `?${qs}` : ''}`),
+  });
+}
+
+export function useDirectoryStats() {
+  return useQuery<DirectoryStats>({
+    queryKey: ['resources', 'directory', 'stats'],
+    queryFn: () => rootApiJson('/directory/stats'),
+  });
+}
+
+export function useDirectoryLinks(params?: { department?: string; q?: string }) {
+  const search = new URLSearchParams();
+  if (params?.department && params.department !== 'All') search.set('department', params.department);
+  if (params?.q?.trim()) search.set('q', params.q.trim());
+  const qs = search.toString();
+  return useQuery<{ total: number; links: DirectoryLinkItem[] }>({
+    queryKey: ['resources', 'directory', 'links', params?.department ?? 'All', params?.q ?? ''],
+    queryFn: () => rootApiJson(`/directory${qs ? `?${qs}` : ''}`),
+  });
+}
+
+export function useSystemHealth() {
+  return useQuery<SystemHealth>({
+    queryKey: ['system', 'health'],
+    queryFn: () => rootApiJson('/health'),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+export function useSystemStatus() {
+  return useQuery<SystemStatus>({
+    queryKey: ['system', 'status'],
+    queryFn: () => rootApiJson('/status'),
+    refetchInterval: 30_000,
+    retry: false,
+  });
 }
 
 export interface RecommendedMentor {

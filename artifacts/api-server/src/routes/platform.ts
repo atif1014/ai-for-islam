@@ -2,7 +2,9 @@ import { Router, type IRouter } from "express";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
+  aiToolsTable,
   db,
+  directoryLinksTable,
   expertsTable,
   matchesTable,
   mentorshipApplicationsTable,
@@ -24,7 +26,7 @@ const router: IRouter = Router();
 
 // Combined Impact Overview (includes problems solved, active projects, mentorship matches, needs, experts, hours)
 router.get("/platform/overview", async (_req, res): Promise<void> => {
-  const [experts, needs, matches, problems, projects, circles, applications] = await Promise.all([
+  const [experts, needs, matches, problems, projects, circles, applications, [toolsRow], [dirRow]] = await Promise.all([
     db.select().from(expertsTable),
     db.select().from(needsTable),
     db.select().from(matchesTable),
@@ -32,6 +34,13 @@ router.get("/platform/overview", async (_req, res): Promise<void> => {
     db.select().from(projectsTable).orderBy(desc(projectsTable.followersCount)),
     db.select().from(mentorshipCirclesTable),
     db.select().from(mentorshipApplicationsTable),
+    db.select({ count: sql<number>`COUNT(*)::int` }).from(aiToolsTable),
+    db
+      .select({
+        verified: sql<number>`COUNT(*) FILTER (WHERE ${directoryLinksTable.verified} = true)::int`,
+        total: sql<number>`COUNT(*)::int`,
+      })
+      .from(directoryLinksTable),
   ]);
 
   const hoursPledged = experts.reduce((sum, e) => sum + Number(e.pledgedHours || 0), 0);
@@ -64,6 +73,9 @@ router.get("/platform/overview", async (_req, res): Promise<void> => {
     activeProjects,
     mentorshipCircles: circles.length,
     mentorshipMatches,
+    toolsCount: toolsRow?.count ?? 0,
+    directoryVerified: dirRow?.verified ?? 0,
+    directoryTotal: dirRow?.total ?? 0,
     categories,
   });
 });

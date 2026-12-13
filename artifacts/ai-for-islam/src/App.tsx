@@ -8,9 +8,9 @@ import { MotionConfig, motion } from 'framer-motion';
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import {
   ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, Check,
-  Clock3, Compass, FolderKanban, Globe, GraduationCap, HandHeart, HeartHandshake,
+  Clock3, Compass, FolderKanban, Globe, Globe2, GraduationCap, HandHeart, HeartHandshake,
   Languages, LayoutDashboard, Lightbulb, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle,
-  Plus, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, X,
+  Plus, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, Wrench, X,
   CheckCircle2, CircleAlert, LoaderCircle,
 } from 'lucide-react';
 import {
@@ -27,6 +27,9 @@ import { MissionPage } from '@/pages/MissionPage';
 import { ProblemsPage } from '@/pages/ProblemsPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { MentorshipPage } from '@/pages/MentorshipPage';
+import { ToolsPage, ToolCard } from '@/pages/ToolsPage';
+import { DirectoryPage } from '@/pages/DirectoryPage';
+import { StatusPage } from '@/pages/StatusPage';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -41,6 +44,7 @@ import { HowItWorksFlow, SkillsByFieldChart } from '@/components/Infographics';
 import { SITE_LINKS } from '@/data/links';
 import { SCRIPTURE } from '@/data/scripture';
 import {
+  useAiTools,
   useMentorshipCircles,
   usePlatformOverview,
   useProblems,
@@ -58,6 +62,8 @@ const topNavItems = [
   { href: '/problems', label: 'Problems' },
   { href: '/projects', label: 'Projects' },
   { href: '/mentorship', label: 'Mentorship' },
+  { href: '/tools', label: 'Tools' },
+  { href: '/directory', label: 'Resources' },
   { href: '/experts', label: 'Experts' },
   { href: '/impact', label: 'Impact' },
 ];
@@ -68,6 +74,8 @@ const sidebarNavItems = [
   { href: '/problems', label: 'Problems Board', icon: Lightbulb },
   { href: '/projects', label: 'Projects Showcase', icon: FolderKanban },
   { href: '/mentorship', label: 'Mentorship', icon: GraduationCap },
+  { href: '/tools', label: 'AI Tools', icon: Wrench },
+  { href: '/directory', label: 'Resources', icon: Globe2 },
   { href: '/needs', label: 'Skills Sadaqah', icon: HeartHandshake },
   { href: '/experts', label: 'Expert Directory', icon: UsersRound },
   { href: '/requests', label: 'My Requests', icon: MessageCircle },
@@ -157,7 +165,10 @@ function PublicFooter() {
           <Link href="/problems">Problems</Link>
           <Link href="/projects">Projects</Link>
           <Link href="/mentorship">Mentorship</Link>
+          <Link href="/tools">Tools</Link>
+          <Link href="/directory">Resources</Link>
           <Link href="/impact">Impact</Link>
+          <Link href="/status">Status</Link>
         </div>
         <ConnectLinks compact />
       </div>
@@ -180,6 +191,7 @@ function Landing() {
   const problems = useProblems();
   const projects = useProjects();
   const circles = useMentorshipCircles();
+  const tools = useAiTools({ limit: 8 });
 
   return <main className="landing">
     <div className="atmosphere-grain" aria-hidden="true" />
@@ -329,6 +341,22 @@ function Landing() {
       </div>
     </section>
 
+    {/* 5.5 Tools Our Builders Use */}
+    <section className="featured-band wrap" id="tools">
+      <div className="section-header-inline">
+        <div>
+          <span className="eyebrow">AI Builder Stack</span>
+          <h2>Tools our builders use.</h2>
+        </div>
+        <Link href="/tools" className="text-link">See all {tools.data?.total ?? 26} tools <ArrowRight size={15} /></Link>
+      </div>
+      <div className="tools-grid tools-grid-home">
+        {(tools.data?.tools ?? []).slice(0, 8).map(tool => (
+          <ToolCard key={tool.id} tool={tool} />
+        ))}
+      </div>
+    </section>
+
     {/* 6. Impact Counters + Telemetry */}
     <section className="impact-strip" id="impact">
       <div className="wrap">
@@ -336,11 +364,11 @@ function Landing() {
           <div>
             <span className="overline overline-cyan">Live Ummah Impact Dashboard</span>
             <h2>Service &amp; impact, measured.</h2>
-            <p className="impact-subtitle">Live counts across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah.</p>
+            <p className="impact-subtitle">Live counts across problems solved, active Muslim AI projects, mentorship matches, AI tools, and HTTPS-verified resources.</p>
           </div>
-          <div className="impact-metrics impact-metrics-six">
+          <div className="impact-metrics impact-metrics-eight">
             {overview.isLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
+              Array.from({ length: 8 }).map((_, i) => (
                 <div className="metric" key={i}>
                   <span className="skeleton-line w-20" style={{ height: 34, marginBottom: 8 }} />
                   <span className="skeleton-line w-24" style={{ height: 11 }} />
@@ -354,6 +382,8 @@ function Landing() {
                 <Metric value={overview.data?.mentorshipCircles ?? 0} label="mentorship circles" />
                 <Metric value={overview.data?.expertsJoined ?? 0} label="experts joined" />
                 <Metric value={overview.data?.hoursPledged ?? 0} label="hours pledged" />
+                <Metric value={overview.data?.toolsCount ?? 0} label="AI tools" />
+                <Metric value={overview.data?.directoryVerified ?? 0} label="verified resources" />
               </>
             )}
           </div>
@@ -927,6 +957,9 @@ function ClerkRoutes() {
       <Route path="/problems"><PublicOrAuthedPage><ProblemsPage /></PublicOrAuthedPage></Route>
       <Route path="/projects"><PublicOrAuthedPage><ProjectsPage /></PublicOrAuthedPage></Route>
       <Route path="/mentorship"><PublicOrAuthedPage><MentorshipPage /></PublicOrAuthedPage></Route>
+      <Route path="/tools"><PublicOrAuthedPage><ToolsPage /></PublicOrAuthedPage></Route>
+      <Route path="/directory"><PublicOrAuthedPage><DirectoryPage /></PublicOrAuthedPage></Route>
+      <Route path="/status"><PublicOrAuthedPage><StatusPage /></PublicOrAuthedPage></Route>
       <Route path="/experts"><PublicOrAuthedPage><ExpertsPage /></PublicOrAuthedPage></Route>
       <Route path="/needs"><Protected><NeedsPage /></Protected></Route>
       <Route path="/requests"><Protected><RequestsPage /></Protected></Route>

@@ -1,9 +1,24 @@
+import { execSync } from 'node:child_process';
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+
+function readBuildInfo() {
+  let commit = process.env.BUILD_COMMIT || process.env.REPLIT_DEPLOYMENT_ID?.slice(0, 8) || 'unknown';
+  let commitDate = process.env.BUILD_COMMIT_DATE || 'unknown';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || commit;
+    commitDate = execSync('git log -1 --format=%cI', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || commitDate;
+  } catch {
+    // Fallback when git is unavailable
+  }
+  return { commit, commitDate };
+}
+
+const buildInfo = readBuildInfo();
 
 const rawPort = process.env.PORT;
 
@@ -29,6 +44,10 @@ if (!basePath) {
 
 export default defineConfig({
   base: basePath,
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(buildInfo.commit),
+    __BUILD_COMMIT_DATE__: JSON.stringify(buildInfo.commitDate),
+  },
   plugins: [
     react(),
     tailwindcss({ optimize: false }),

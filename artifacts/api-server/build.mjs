@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,9 +11,22 @@ globalThis.require = createRequire(import.meta.url);
 
 const artifactDir = path.dirname(fileURLToPath(import.meta.url));
 
+function readGitInfo() {
+  let commit = process.env.BUILD_COMMIT || process.env.REPLIT_DEPLOYMENT_ID?.slice(0, 8) || "unknown";
+  let commitDate = process.env.BUILD_COMMIT_DATE || "unknown";
+  try {
+    commit = execSync("git rev-parse --short HEAD", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || commit;
+    commitDate = execSync("git log -1 --format=%cI", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || commitDate;
+  } catch {
+    // Git unavailable in deployment environment; fall back to env/unknown
+  }
+  return { commit, commitDate };
+}
+
 async function buildAll() {
   const distDir = path.resolve(artifactDir, "dist");
   await rm(distDir, { recursive: true, force: true });
+  const buildInfo = readGitInfo();
 
   await esbuild({
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
@@ -22,6 +36,10 @@ async function buildAll() {
     outdir: distDir,
     outExtension: { ".js": ".mjs" },
     logLevel: "info",
+    define: {
+      __BUILD_COMMIT__: JSON.stringify(buildInfo.commit),
+      __BUILD_COMMIT_DATE__: JSON.stringify(buildInfo.commitDate),
+    },
     // Some packages may not be bundleable, so we externalize them, we can add more here as needed.
     // Some of the packages below may not be imported or installed, but we're adding them in case they are in the future.
     // Examples of unbundleable packages:
