@@ -11,6 +11,7 @@ export interface OfferTarget {
   title: string;
   subtitle?: string;
   suggestedSkills?: string[];
+  defaultHoursPerWeek?: number | null;
   actionLabel?: string;
 }
 
@@ -24,8 +25,10 @@ export function OfferHelpModal({
   const createOffer = useCreateHelpOffer();
   const { toast } = useToast();
   const [message, setMessage] = useState('');
-  const [skills, setSkills] = useState(target.suggestedSkills?.slice(0, 3).join(', ') ?? '');
-  const [hoursPerWeek, setHoursPerWeek] = useState('3');
+  const [skills, setSkills] = useState(target.suggestedSkills?.slice(0, 4).join(', ') ?? '');
+  const [hoursPerWeek, setHoursPerWeek] = useState(
+    target.defaultHoursPerWeek ? String(target.defaultHoursPerWeek) : '3',
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -6,10 +6,10 @@ import { shadcn } from '@clerk/themes';
 import { MotionConfig, motion } from 'framer-motion';
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import {
-  ArrowRight, ArrowUpRight, BookOpen, Check,
-  Clock3, Compass, FolderKanban, Globe, Globe2, GraduationCap, HandHeart, HeartHandshake,
+  Activity, ArrowRight, ArrowUpRight, BookOpen, CalendarCheck2, Check, ClipboardCheck,
+  Clock3, Compass, ExternalLink, FolderKanban, Globe, Globe2, GraduationCap, HandHeart, HeartHandshake,
   Languages, LayoutDashboard, Lightbulb, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle,
-  Plus, RefreshCw, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, Wrench, X,
+  Plus, RefreshCw, Scale, Search, Send, Sparkles, UsersRound, Video, WandSparkles, Wrench, X,
   CheckCircle2, CircleAlert, LoaderCircle,
 } from 'lucide-react';
 import {
@@ -26,6 +26,10 @@ import { MissionPage } from '@/pages/MissionPage';
 import { ProblemsPage } from '@/pages/ProblemsPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
+import { TrackerPage } from '@/pages/TrackerPage';
+import { ActivityPage } from '@/pages/ActivityPage';
+import { CaseStudiesPage } from '@/pages/CaseStudiesPage';
+import { CaseStudyDetailPage } from '@/pages/CaseStudyDetailPage';
 import { MentorshipPage } from '@/pages/MentorshipPage';
 import { ToolsPage, ToolCard } from '@/pages/ToolsPage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
@@ -51,7 +55,9 @@ import {
   usePlatformOverview,
   useProblems,
   useProjects,
+  usePublicActivity,
   useSystemStatus,
+  useUpcomingMeetings,
   useUpdateHelpOfferStatus,
 } from '@/lib/platform-api';
 
@@ -65,6 +71,7 @@ const topNavItems = [
   { href: '/projects', label: 'Projects' },
   { href: '/problems', label: 'Problems' },
   { href: '/mentorship', label: 'Mentorship' },
+  { href: '/case-studies', label: 'Case Studies' },
   { href: '/tools', label: 'Tools' },
   { href: '/directory', label: 'Resources' },
   { href: '/mission', label: 'Mission' },
@@ -73,8 +80,11 @@ const topNavItems = [
 const sidebarNavItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/requests', label: 'Requests', icon: MessageCircle },
+  { href: '/tracker', label: 'Tracker', icon: ClipboardCheck },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/problems', label: 'Problems', icon: Lightbulb },
+  { href: '/case-studies', label: 'Case Studies', icon: BookOpen },
+  { href: '/activity', label: 'Live Activity', icon: Activity },
   { href: '/mentorship', label: 'Mentorship', icon: GraduationCap },
   { href: '/tools', label: 'AI Tools', icon: Wrench },
   { href: '/directory', label: 'Resources', icon: Globe2 },
@@ -178,6 +188,8 @@ function PublicFooter() {
           <Link href="/mission">Mission</Link>
           <Link href="/problems">Problems</Link>
           <Link href="/projects">Projects</Link>
+          <Link href="/case-studies">Case Studies</Link>
+          <Link href="/activity">Live Activity</Link>
           <Link href="/mentorship">Mentorship</Link>
           <Link href="/tools">Tools</Link>
           <Link href="/directory">Resources</Link>
@@ -203,6 +215,7 @@ function Landing() {
   const status = useSystemStatus();
   const projects = useProjects();
   const tools = useAiTools({ limit: 4 });
+  const publicActivity = usePublicActivity(6);
   const counts = status.data?.counts;
 
   const valueProps = [
@@ -459,6 +472,39 @@ function Landing() {
       </div>
     </section>
 
+    {/* (f2) Public Live Activity Feed */}
+    {(publicActivity.data ?? []).length > 0 && (
+      <section className="featured-band wrap" aria-labelledby="live-activity-heading">
+        <div className="section-header-inline">
+          <div>
+            <span className="eyebrow">Public Transparency</span>
+            <h2 id="live-activity-heading">Live community activity.</h2>
+          </div>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+            <Link href="/case-studies" className="text-link">
+              Case studies <ArrowRight size={14} />
+            </Link>
+            <Link href="/activity" className="text-link">
+              Full activity feed <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+        <div className="public-activity-list">
+          {(publicActivity.data ?? []).slice(0, 5).map((ev) => (
+            <Link href={ev.targetLink} className="public-activity-row panel" key={ev.id}>
+              <span className="public-activity-icon">
+                <Activity size={15} />
+              </span>
+              <div className="public-activity-main">
+                <b>{ev.message}</b>
+              </div>
+              <ArrowRight size={14} />
+            </Link>
+          ))}
+        </div>
+      </section>
+    )}
+
     {/* (g) Voices from the demo community */}
     <section className="featured-band wrap" aria-labelledby="voices-heading">
       <div className="section-intro">
@@ -683,6 +729,7 @@ function DashboardPage() {
   const problems = useProblems();
   const projects = useProjects();
   const helpOffers = useHelpOffers(Boolean(isSignedIn));
+  const upcomingMeetings = useUpcomingMeetings(Boolean(isSignedIn));
   const pendingIncoming = helpOffers.data?.pendingIncomingCount ?? 0;
 
   const skillsByField = (() => {
@@ -708,6 +755,70 @@ function DashboardPage() {
         </div>
         <Link href="/requests" className="button button-primary">Review requests <ArrowRight size={15} /></Link>
       </div>
+    )}
+
+    {isSignedIn && (upcomingMeetings.data ?? []).length > 0 && (
+      <section className="panel" style={{ padding: 22, marginBottom: 24 }}>
+        <div className="panel-heading" style={{ marginBottom: 14 }}>
+          <div>
+            <span className="overline overline-cyan">Confirmed Sessions</span>
+            <h2>Upcoming meetings</h2>
+          </div>
+          <Link href="/tracker" className="subtle-link">Open Tracker <ArrowRight size={14} /></Link>
+        </div>
+        <div className="upcoming-meetings-grid">
+          {(upcomingMeetings.data ?? []).map((m) => {
+            let formatted = new Date(m.startsAt).toLocaleString();
+            try {
+              formatted = new Intl.DateTimeFormat('en-US', {
+                timeZone: m.timezone || 'America/Toronto',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZoneName: 'short',
+              }).format(new Date(m.startsAt));
+            } catch {
+              // fallback
+            }
+            return (
+              <div className="upcoming-meeting-card" key={m.id}>
+                <div className="tracker-entry-head">
+                  <span className="tracker-entry-type">
+                    {m.meetingType === 'online' ? <Video size={14} /> : <MapPin size={14} />}
+                    <b>{m.meetingType === 'online' ? 'Online' : 'In person'}</b>
+                  </span>
+                  <span className="status-pill status-in_progress">
+                    <CalendarCheck2 size={11} /> Confirmed
+                  </span>
+                </div>
+                <Link href={m.targetLink} className="project-title-link" style={{ fontWeight: 600, display: 'block', marginTop: 6 }}>
+                  {m.targetTitle}
+                </Link>
+                <small style={{ color: '#9FB0D0', display: 'block', marginTop: 4 }}>
+                  {formatted} · with {m.counterpartyName}
+                </small>
+                {m.meetingType === 'online' && m.meetingLink && (
+                  <a
+                    href={m.meetingLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-link"
+                    style={{ fontSize: 13, marginTop: 6, display: 'inline-flex', gap: 5, alignItems: 'center' }}
+                  >
+                    Join meeting link <ExternalLink size={12} />
+                  </a>
+                )}
+                {m.meetingType === 'in_person' && m.place && (
+                  <small style={{ color: '#7FEFF2', display: 'block', marginTop: 6 }}>
+                    {m.place}{m.city ? ` · ${m.city}` : ''}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
     )}
 
     {overview.isLoading ? <LoadingBlock /> : overview.isError ? <QueryError retry={() => overview.refetch()} /> : <div className="stats-grid stats-grid-six">
@@ -1042,17 +1153,30 @@ function RequestsPage() {
           {incoming.map((offer) => (
             <article className="request-card" key={offer.id}>
               <div className="request-person">
-                <span className="match-avatar">{offer.helperName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span>
+                <span className="match-avatar">
+                  {(offer.direction === 'invite' ? offer.ownerName : offer.helperName)
+                    .split(' ')
+                    .map(n => n[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </span>
                 <div>
                   <div className="demo-persona-name-row">
-                    <b>{offer.helperName}</b>
-                    {offer.helperIsDemo && <span className="demo-pill">DEMO</span>}
+                    <b>{offer.direction === 'invite' ? offer.ownerName : offer.helperName}</b>
+                    {(offer.direction === 'invite' ? offer.ownerIsDemo : offer.helperIsDemo) && <span className="demo-pill">DEMO</span>}
                   </div>
-                  <small>{offer.helperProfession}{offer.hoursPerWeek ? ` · ${offer.hoursPerWeek} hrs/wk` : ''}</small>
+                  <small>
+                    {offer.direction === 'invite'
+                      ? 'Project Lead · Invited you'
+                      : `${offer.helperProfession}${offer.hoursPerWeek ? ` · ${offer.hoursPerWeek} hrs/wk` : ''}`}
+                  </small>
                 </div>
               </div>
               <div className="request-need">
-                <span className="overline">{offer.targetType}</span>
+                <span className="overline">
+                  {offer.direction === 'invite' ? `Invite · ${offer.targetType}` : offer.targetType}
+                </span>
                 <Link href={offer.targetLink} className="project-title-link" style={{ fontWeight: 600 }}>
                   {offer.targetTitle}
                 </Link>
@@ -1253,8 +1377,12 @@ function ClerkRoutes() {
       <Route path="/impact"><PublicOrAuthedPage><DashboardPage /></PublicOrAuthedPage></Route>
       <Route path="/mission"><PublicOrAuthedPage><MissionPage /></PublicOrAuthedPage></Route>
       <Route path="/problems"><PublicOrAuthedPage><ProblemsPage /></PublicOrAuthedPage></Route>
+      <Route path="/projects/:id/case-study"><PublicOrAuthedPage><CaseStudyDetailPage /></PublicOrAuthedPage></Route>
       <Route path="/projects/:id"><PublicOrAuthedPage><ProjectDetailPage /></PublicOrAuthedPage></Route>
       <Route path="/projects"><PublicOrAuthedPage><ProjectsPage /></PublicOrAuthedPage></Route>
+      <Route path="/case-studies"><PublicOrAuthedPage><CaseStudiesPage /></PublicOrAuthedPage></Route>
+      <Route path="/activity"><PublicOrAuthedPage><ActivityPage /></PublicOrAuthedPage></Route>
+      <Route path="/tracker"><Protected><TrackerPage /></Protected></Route>
       <Route path="/mentorship"><PublicOrAuthedPage><MentorshipPage /></PublicOrAuthedPage></Route>
       <Route path="/tools"><PublicOrAuthedPage><ToolsPage /></PublicOrAuthedPage></Route>
       <Route path="/directory"><PublicOrAuthedPage><DirectoryPage /></PublicOrAuthedPage></Route>

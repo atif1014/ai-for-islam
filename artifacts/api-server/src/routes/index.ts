@@ -5,6 +5,7 @@ import platformRouter from "./platform";
 import demoRouter from "./demo";
 import resourcesRouter from "./resources";
 import collaborationRouter from "./collaboration";
+import engagementsRouter from "./engagements";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(platformRouter);
 router.use(demoRouter);
 router.use(resourcesRouter);
 router.use(collaborationRouter);
+router.use(engagementsRouter);
 
 export default router;

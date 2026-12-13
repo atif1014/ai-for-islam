@@ -29,6 +29,7 @@ import { MatchScoreRing } from '@/components/AiMatchingExperience';
 import { ShareRow } from '@/components/ShareRow';
 import { EditorialImageCard } from '@/components/EditorialImageCard';
 import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { ProjectBriefWizard } from '@/components/ProjectBriefWizard';
 import { useToast } from '@/hooks/use-toast';
 
 const PROJECT_CATEGORIES = [
@@ -66,52 +67,17 @@ export function ProjectsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [offerTarget, setOfferTarget] = useState<OfferTarget | null>(null);
 
-  // Create form state
-  const [title, setTitle] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [problemSolved, setProblemSolved] = useState('');
-  const [teamName, setTeamName] = useState('');
-  const [currentMilestone, setCurrentMilestone] = useState('');
-  const [techStack, setTechStack] = useState('');
-  const [needs, setNeeds] = useState('');
-  const [formCategory, setFormCategory] = useState('Education & Mentorship');
-  const [progress, setProgress] = useState('25');
-
-  const handleCreate = (e: FormEvent) => {
-    e.preventDefault();
-    create.mutate(
-      {
-        title: title.trim(),
-        tagline: tagline.trim(),
-        problemSolved: problemSolved.trim(),
-        teamName: teamName.trim(),
-        currentMilestone: currentMilestone.trim(),
-        techStack: techStack
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        needs: needs
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        category: formCategory,
-        progress: Number(progress),
+  const handleWizardSubmit = (values: Record<string, unknown>) => {
+    create.mutate(values, {
+      onSuccess: (created) => {
+        setShowCreate(false);
+        toast({ title: 'Project published', description: `${created.title} is now live.` });
+        if (created?.id) setLocation(`/projects/${created.id}`);
       },
-      {
-        onSuccess: (created) => {
-          setShowCreate(false);
-          setTitle('');
-          setTagline('');
-          setProblemSolved('');
-          setTeamName('');
-          setCurrentMilestone('');
-          setTechStack('');
-          setNeeds('');
-          toast({ title: 'Project published', description: `${created.title} is now live.` });
-          if (created?.id) setLocation(`/projects/${created.id}`);
-        },
+      onError: (err) => {
+        toast({ title: 'Could not publish project', description: err.message, variant: 'destructive' });
       },
-    );
+    });
   };
 
   const openOfferHelp = (project: ProjectItem, label: string) => {
@@ -128,7 +94,9 @@ export function ProjectsPage() {
       targetId: project.id,
       title: project.title,
       subtitle: `Led by ${project.ownerName ?? project.teamName}`,
-      suggestedSkills: project.needs,
+      suggestedSkills:
+        project.helpSkills && project.helpSkills.length > 0 ? project.helpSkills : project.needs,
+      defaultHoursPerWeek: project.hoursPerWeek ?? 3,
       actionLabel: label,
     });
   };
@@ -239,8 +207,20 @@ export function ProjectsPage() {
               <article className="project-card" key={project.id}>
                 <div className="need-card-top">
                   <span className="category-label">{project.category}</span>
-                  <span className="status-pill status-in_progress">
-                    <Heart size={11} /> {project.followersCount} following
+                  <span
+                    className={`status-pill ${
+                      project.publicStatus === 'completed'
+                        ? 'status-completed'
+                        : project.publicStatus === 'matched_in_progress'
+                          ? 'status-in_progress'
+                          : 'status-open'
+                    }`}
+                  >
+                    {project.publicStatus === 'completed'
+                      ? 'Completed'
+                      : project.publicStatus === 'matched_in_progress'
+                        ? 'Matched, in progress'
+                        : 'Open'}
                   </span>
                 </div>
 
@@ -425,92 +405,14 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {/* Create Project Modal */}
+      {/* 4-Step Project Brief Wizard Modal */}
       {showCreate && (
-        <div
-          className="modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowCreate(false);
-          }}
-        >
-          <motion.section
-            className="modal modal-wide"
-            role="dialog"
-            aria-modal="true"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: editorialEase }}
-          >
-            <div className="modal-heading">
-              <div>
-                <span className="eyebrow">Build for the Ummah</span>
-                <h2>Showcase a Muslim AI or community project</h2>
-              </div>
-              <button className="icon-button" aria-label="Close" onClick={() => setShowCreate(false)}>
-                <X size={19} />
-              </button>
-            </div>
-
-            <form className="form-stack" onSubmit={handleCreate}>
-              <div className="form-grid">
-                <label className="form-label">
-                  Project title
-                  <input required className="field" placeholder="e.g. IqraAI Quran Tutor" value={title} onChange={(e) => setTitle(e.target.value)} />
-                </label>
-                <label className="form-label">
-                  Team name
-                  <input required className="field" placeholder="e.g. Noor Builders" value={teamName} onChange={(e) => setTeamName(e.target.value)} />
-                </label>
-              </div>
-              <label className="form-label">
-                Short tagline
-                <input required className="field" placeholder="One sentence describing what you are building" value={tagline} onChange={(e) => setTagline(e.target.value)} />
-              </label>
-              <label className="form-label">
-                Problem it solves
-                <textarea required rows={3} className="field" placeholder="Who does this serve and what gap does it solve?" value={problemSolved} onChange={(e) => setProblemSolved(e.target.value)} />
-              </label>
-              <label className="form-label">
-                Current milestone (what you are working on now)
-                <input required className="field" placeholder="e.g. Piloting with 3 local masjids" value={currentMilestone} onChange={(e) => setCurrentMilestone(e.target.value)} />
-              </label>
-              <div className="form-grid">
-                <label className="form-label">
-                  Tech &amp; AI stack (comma-separated)
-                  <input required className="field" placeholder="React, Python, RAG, Postgres" value={techStack} onChange={(e) => setTechStack(e.target.value)} />
-                </label>
-                <label className="form-label">
-                  What you need (comma-separated)
-                  <input required className="field" placeholder="ML mentor, Legal advisor, Volunteers" value={needs} onChange={(e) => setNeeds(e.target.value)} />
-                </label>
-              </div>
-              <div className="form-grid">
-                <label className="form-label">
-                  Category
-                  <select className="field" value={formCategory} onChange={(e) => setFormCategory(e.target.value)}>
-                    {PROJECT_CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-label">
-                  Progress ({progress}%)
-                  <input type="range" min="5" max="100" value={progress} onChange={(e) => setProgress(e.target.value)} />
-                </label>
-              </div>
-              <div className="modal-actions">
-                <button type="button" className="button button-quiet" onClick={() => setShowCreate(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="button button-primary" disabled={create.isPending}>
-                  {create.isPending ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />}
-                  Publish project
-                </button>
-              </div>
-            </form>
-          </motion.section>
-        </div>
+        <ProjectBriefWizard
+          mode="create-project"
+          isPending={create.isPending}
+          onSubmit={handleWizardSubmit}
+          onClose={() => setShowCreate(false)}
+        />
       )}
     </div>
   );

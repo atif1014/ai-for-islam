@@ -24,13 +24,26 @@ export interface ProblemBreakdown {
 
 export interface RecommendedMentor {
   expertId: number;
+  memberId?: number | null;
   name: string;
   profession: string;
   location: string;
+  city?: string | null;
+  country?: string | null;
+  availability?: string;
+  pledgedHours?: number;
   category: string;
   skills: string[];
   score: number;
   reason: string;
+}
+
+export interface ClosestMatchItem extends RecommendedMentor {
+  locationMatch: "same_city" | "same_country" | "online_only";
+  locationLabel: string;
+  canMeetInPerson: boolean;
+  meetingMode: "In person or online" | "Online";
+  whyMatch: string[];
 }
 
 export const PROBLEM_CATEGORIES = [
@@ -457,14 +470,123 @@ export function deterministicRecommendExperts(
     .slice(0, limit)
     .map(({ expert, score, reason }) => ({
       expertId: expert.id,
+      memberId: expert.memberId,
       name: expert.name,
       profession: expert.profession,
       location: expert.location,
+      city: expert.city,
+      country: expert.country,
+      availability: expert.availability,
+      pledgedHours: expert.pledgedHours,
       category: expert.category,
       skills: expert.skills,
       score,
       reason,
     }));
+}
+
+function parseExpertCityCountry(expert: Expert): { city: string; country: string } {
+  if (expert.city || expert.country) {
+    return {
+      city: (expert.city ?? "").trim(),
+      country: (expert.country ?? "").trim(),
+    };
+  }
+  const parts = (expert.location ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+  return {
+    city: parts[0] ?? "",
+    country: parts[parts.length - 1] ?? "",
+  };
+}
+
+export function recommendClosestMatches(
+  experts: Expert[],
+  contextText: string,
+  skillsNeeded: string[],
+  options: {
+    problemCategory?: string;
+    projectCity?: string | null;
+    projectCountry?: string | null;
+    meetingPreference?: string | null;
+    limit?: number;
+  } = {},
+): ClosestMatchItem[] {
+  const {
+    problemCategory,
+    projectCity,
+    projectCountry,
+    meetingPreference = "either",
+    limit = 5,
+  } = options;
+
+  const baseRanked = rankExpertsDeterministic(experts, contextText, skillsNeeded, problemCategory);
+  const pCity = (projectCity ?? "").trim().toLowerCase();
+  const pCountry = (projectCountry ?? "").trim().toLowerCase();
+  const pref = (meetingPreference ?? "either").toLowerCase();
+
+  return baseRanked
+    .map(({ expert, score, reason, overlappingSkills }) => {
+      const { city, country } = parseExpertCityCountry(expert);
+      const eCity = city.toLowerCase();
+      const eCountry = country.toLowerCase();
+
+      let locationMatch: "same_city" | "same_country" | "online_only" = "online_only";
+      let locationLabel = "Online only";
+      let locationBonus = 0;
+
+      if (pCity && eCity && pCity === eCity) {
+        locationMatch = "same_city";
+        locationLabel = `Same city: ${city}`;
+        locationBonus = 8;
+      } else if (pCountry && eCountry && pCountry === eCountry) {
+        locationMatch = "same_country";
+        locationLabel = `Same country: ${country}`;
+        locationBonus = 4;
+      }
+
+      const canMeetInPerson =
+        pref !== "online" &&
+        (locationMatch === "same_city" ||
+          (locationMatch === "same_country" && pref === "either"));
+
+      const meetingMode: "In person or online" | "Online" = canMeetInPerson
+        ? "In person or online"
+        : "Online";
+
+      const whyMatch: string[] = [];
+      if (overlappingSkills.length > 0) {
+        whyMatch.push(`Skills: ${overlappingSkills.slice(0, 3).join(", ")}`);
+      } else {
+        whyMatch.push(`Role: ${expert.profession} (${expert.category})`);
+      }
+      whyMatch.push(locationLabel);
+      whyMatch.push(`${expert.pledgedHours} hrs pledged · ${expert.availability}`);
+
+      const combinedScore = Math.min(99, score + locationBonus);
+
+      return {
+        expertId: expert.id,
+        memberId: expert.memberId,
+        name: expert.name,
+        profession: expert.profession,
+        location: expert.location,
+        city: city || null,
+        country: country || null,
+        availability: expert.availability,
+        pledgedHours: expert.pledgedHours,
+        category: expert.category,
+        skills: expert.skills,
+        score: combinedScore,
+        reason,
+        locationMatch,
+        locationLabel,
+        canMeetInPerson,
+        meetingMode,
+        whyMatch,
+      };
+    })
+    .sort((a, b) => b.score - a.score || (b.pledgedHours ?? 0) - (a.pledgedHours ?? 0))
+    .slice(0, limit);
 }
 
 export function inferProblemCategory(text: string): string {

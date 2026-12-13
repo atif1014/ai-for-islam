@@ -31,6 +31,7 @@ import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing, TypewriterText } from '@/components/AiMatchingExperience';
 import { ShareRow } from '@/components/ShareRow';
 import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { ProjectBriefWizard } from '@/components/ProjectBriefWizard';
 import { useToast } from '@/hooks/use-toast';
 
 const CATEGORIES = [
@@ -77,7 +78,11 @@ export function ProblemsPage() {
       targetId: problem.id,
       title: problem.title,
       subtitle: `${problem.organization} · ${problem.category}`,
-      suggestedSkills: problem.skillsNeeded,
+      suggestedSkills:
+        problem.helpSkills && problem.helpSkills.length > 0
+          ? problem.helpSkills
+          : problem.skillsNeeded,
+      defaultHoursPerWeek: problem.hoursPerWeek ?? 3,
       actionLabel: 'Send offer to help solve',
     });
   };
@@ -427,190 +432,25 @@ export function ProblemsPage() {
         <OfferHelpModal target={offerTarget} onClose={() => setOfferTarget(null)} />
       )}
 
-      {/* Bring a Problem Modal */}
+      {/* 4-Step Problem Brief Wizard Modal */}
       {showCreate && (
-        <div
-          className="modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowCreate(false);
+        <ProjectBriefWizard
+          mode="create-problem"
+          isPending={create.isPending}
+          onClose={() => setShowCreate(false)}
+          onSubmit={(values) => {
+            create.mutate(values, {
+              onSuccess: (created) => {
+                setShowCreate(false);
+                setSelected(created);
+                toast({ title: 'Problem brief posted', description: `${created.title} is now live.` });
+              },
+              onError: (err) => {
+                toast({ title: 'Could not post problem', description: err.message, variant: 'destructive' });
+              },
+            });
           }}
-        >
-          <motion.section
-            className="modal modal-wide"
-            role="dialog"
-            aria-modal="true"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: editorialEase }}
-          >
-            <div className="modal-heading">
-              <div>
-                <span className="eyebrow">AI Problem-Solving Engine</span>
-                <h2>Bring a community problem</h2>
-              </div>
-              <button className="icon-button" aria-label="Close" onClick={() => setShowCreate(false)}>
-                <X size={19} />
-              </button>
-            </div>
-
-            <form className="form-stack" onSubmit={handleSubmitProblem}>
-              <label className="form-label">
-                Masjid, center, school, or group
-                <input
-                  required
-                  className="field"
-                  placeholder="e.g. Al-Rahmah Community Center"
-                  value={organization}
-                  onChange={(e) => setOrganization(e.target.value)}
-                />
-              </label>
-
-              <label className="form-label">
-                Describe the problem in plain words
-                <textarea
-                  required
-                  minLength={10}
-                  rows={4}
-                  className="field"
-                  placeholder="e.g. Our masjid faces a zoning dispute with the city, or our community center needs help using AI to run programs and fundraise…"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-
-              <div className="ai-structure">
-                <div>
-                  <WandSparkles size={17} />
-                  <span>
-                    <b>Break down this problem with AI</b>
-                    <small>
-                      Generates a summary, root causes, step-by-step plan, skills needed, and matched experts.
-                    </small>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={analyze.isPending || description.trim().length < 10}
-                  onClick={handleAnalyze}
-                >
-                  {analyze.isPending ? <LoaderCircle className="spin" size={15} /> : <Sparkles size={15} />}
-                  Break down with AI
-                </button>
-              </div>
-
-              {analyze.isPending && (
-                <div className="ai-live-sequence" role="status" aria-live="polite">
-                  <div className="ai-scan-bar" aria-hidden="true" />
-                  <div className="ai-live-header">
-                    <span className="ai-pulse-dot" />
-                    <b>AI CONSOLE // DECOMPOSING COMMUNITY PROBLEM</b>
-                    <span className="ai-live-tag">SCANNING</span>
-                  </div>
-                  <div className="ai-steps-list">
-                    <div className="ai-step-line is-active">
-                      <span className="ai-step-marker"><Sparkles size={11} /></span>
-                      <span>Analyzing root causes, building step-by-step plan & ranking Muslim solvers…</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {analysis && !analyze.isPending && (
-                <div className="ai-brief-stream">
-                  <div className="ai-brief-stream-top">
-                    <CheckCircle2 size={16} />
-                    <b>AI BREAKDOWN SYNTHESIZED</b>
-                    <span>
-                      {analysis.category} · {analysis.recommendedExperts.length} experts matched
-                    </span>
-                  </div>
-                  <p className="ai-brief-first-step">
-                    <TypewriterText text={analysis.summary} />
-                  </p>
-                </div>
-              )}
-
-              <div className="form-grid">
-                <label className="form-label">
-                  Title
-                  <input required className="field" value={title} onChange={(e) => setTitle(e.target.value)} />
-                </label>
-                <label className="form-label">
-                  Category
-                  <select className="field" value={formCategory} onChange={(e) => setFormCategory(e.target.value)}>
-                    {CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <label className="form-label">
-                Executive summary
-                <input required className="field" value={summary} onChange={(e) => setSummary(e.target.value)} />
-              </label>
-
-              <div className="form-grid">
-                <label className="form-label">
-                  Root causes (one per line)
-                  <textarea
-                    required
-                    rows={3}
-                    className="field"
-                    value={rootCauses}
-                    onChange={(e) => setRootCauses(e.target.value)}
-                  />
-                </label>
-                <label className="form-label">
-                  Step-by-step solution plan (one per line)
-                  <textarea
-                    required
-                    rows={3}
-                    className="field"
-                    value={solutionPlan}
-                    onChange={(e) => setSolutionPlan(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="form-grid">
-                <label className="form-label">
-                  Skills needed (comma-separated)
-                  <input
-                    required
-                    className="field"
-                    value={skillsNeeded}
-                    onChange={(e) => setSkillsNeeded(e.target.value)}
-                  />
-                </label>
-                <label className="form-label">
-                  Urgency
-                  <select
-                    className="field"
-                    value={urgency}
-                    onChange={(e) => setUrgency(e.target.value as 'urgent' | 'soon' | 'flexible')}
-                  >
-                    <option value="urgent">Urgent</option>
-                    <option value="soon">Soon</option>
-                    <option value="flexible">Flexible</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="modal-actions">
-                <button type="button" className="button button-quiet" onClick={() => setShowCreate(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="button button-primary" disabled={create.isPending}>
-                  {create.isPending ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />}
-                  Post problem to board
-                </button>
-              </div>
-            </form>
-          </motion.section>
-        </div>
+        />
       )}
     </div>
   );

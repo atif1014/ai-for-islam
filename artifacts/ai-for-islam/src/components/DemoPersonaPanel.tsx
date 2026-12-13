@@ -147,13 +147,22 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
         <span className="overline overline-cyan">Guided proof-of-concept walkthrough</span>
         <ol className="demo-walkthrough-steps">
           <li>
-            <b>Sign in as Expert Helper</b> → open a project → click <b>Offer help</b> and send a message.
+            <b>Expert opens a project brief</b> → click <b>Offer help</b> (skills &amp; hours prefilled).
           </li>
           <li>
             <b>Switch to Project Lead</b> → open <b>Requests</b> → click <b>Accept</b>.
           </li>
           <li>
-            <b>Open the project</b> → the helper now appears in the team; switch back to <b>Expert</b> to see the notification.
+            <b>Propose an online meeting</b> with a link in <b>Tracker</b> → the other side confirms.
+          </li>
+          <li>
+            <b>Both tick Meeting held</b> and log a short post-meeting update &amp; next step.
+          </li>
+          <li>
+            <b>Set the outcome</b> (Continuing, Didn&apos;t work out, Referred, or Completed).
+          </li>
+          <li>
+            <b>View a Case Study</b> on <b>/case-studies</b> or publish a new one on a completed project.
           </li>
         </ol>
       </div>

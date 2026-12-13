@@ -3,18 +3,36 @@ import { useUser } from '@clerk/react';
 import { Link, useLocation, useRoute } from 'wouter';
 import {
   ArrowLeft,
+  BookOpen,
+  ClipboardCheck,
+  Clock3,
   Cpu,
+  Edit3,
   Heart,
   LoaderCircle,
+  MapPin,
   Milestone,
+  Send,
   Sparkles,
   UserPlus,
   UsersRound,
+  Video,
 } from 'lucide-react';
-import { useEngageProject, useProject } from '@/lib/platform-api';
+import { useGetCommunitySession } from '@workspace/api-client-react';
+import {
+  useCreateHelpOffer,
+  useEngageProject,
+  useEngagements,
+  useProject,
+  useUpdateProject,
+  type ClosestMatchItem,
+} from '@/lib/platform-api';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
 import { ShareRow } from '@/components/ShareRow';
 import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { ProjectBriefWizard } from '@/components/ProjectBriefWizard';
+import { EngagementTrackerPanel } from '@/components/EngagementTrackerPanel';
+import { WriteCaseStudyModal } from '@/pages/CaseStudyDetailPage';
 import { useToast } from '@/hooks/use-toast';
 
 function initials(name: string): string {
@@ -27,6 +45,25 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
+const PUBLIC_STATUS_LABEL: Record<string, string> = {
+  open: 'Open',
+  matched_in_progress: 'Matched, in progress',
+  completed: 'Completed',
+};
+
+const BRIEF_STATUS_LABEL: Record<string, string> = {
+  idea: 'Early idea',
+  started: 'Started / pilot',
+  stuck: 'Stuck on a blocker',
+  needs_scaling: 'Needs scaling',
+};
+
+const MEETING_PREF_LABEL: Record<string, string> = {
+  online: 'Online only',
+  in_person: 'In person preferred',
+  either: 'Online or in person',
+};
+
 export function ProjectDetailPage() {
   const [, params] = useRoute('/projects/:id');
   const projectId = params?.id ? Number(params.id) : null;
@@ -34,12 +71,25 @@ export function ProjectDetailPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  const session = useGetCommunitySession({ query: { enabled: Boolean(isSignedIn), queryKey: ['/api/community/session'] } });
   const query = useProject(projectId);
   const engage = useEngageProject();
+  const updateProject = useUpdateProject();
+  const inviteMutation = useCreateHelpOffer();
+
+  const [activeTab, setActiveTab] = useState<'overview' | 'tracker'>('overview');
   const [offerTarget, setOfferTarget] = useState<OfferTarget | null>(null);
+  const [showEditBrief, setShowEditBrief] = useState(false);
+  const [showWriteCaseStudy, setShowWriteCaseStudy] = useState(false);
+  const [invitingExpertId, setInvitingExpertId] = useState<number | null>(null);
+
+  const project = query.data;
+  const engagementsQuery = useEngagements(
+    Boolean(isSignedIn && project?.isTeamMember && activeTab === 'tracker'),
+    projectId,
+  );
 
   const requireAuthForOffer = (actionLabel: string) => {
-    const project = query.data;
     if (!project) return;
     if (!isSignedIn) {
       toast({
@@ -49,18 +99,48 @@ export function ProjectDetailPage() {
       setLocation('/sign-in#demo');
       return;
     }
+    const briefSkills =
+      project.helpSkills && project.helpSkills.length > 0 ? project.helpSkills : project.needs;
     setOfferTarget({
       targetType: 'project',
       targetId: project.id,
       title: project.title,
       subtitle: `Led by ${project.ownerName ?? project.teamName}`,
-      suggestedSkills: project.needs,
+      suggestedSkills: briefSkills,
+      defaultHoursPerWeek: project.hoursPerWeek ?? 3,
       actionLabel,
     });
   };
 
+  const handleInviteExpert = (match: ClosestMatchItem) => {
+    if (!project) return;
+    setInvitingExpertId(match.expertId);
+    inviteMutation.mutate(
+      {
+        targetType: 'project',
+        targetId: project.id,
+        direction: 'invite',
+        expertId: match.expertId,
+        message: `Hi ${match.name}, your background in ${match.profession} closely matches our brief for ${project.title}. Would you be open to helping (${project.hoursPerWeek ?? 2} hrs/wk)?`,
+        skills: match.skills.slice(0, 3).join(', '),
+        hoursPerWeek: project.hoursPerWeek ?? 2,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: `Invited ${match.name}`,
+            description: 'They have been notified and can accept or decline in Requests.',
+          });
+        },
+        onError: (err) => {
+          toast({ title: 'Could not send invite', description: err.message, variant: 'destructive' });
+        },
+        onSettled: () => setInvitingExpertId(null),
+      },
+    );
+  };
+
   const handleFollow = () => {
-    const project = query.data;
     if (!project) return;
     if (!isSignedIn) {
       toast({
@@ -95,7 +175,7 @@ export function ProjectDetailPage() {
     );
   }
 
-  if (query.isError || !query.data) {
+  if (query.isError || !project) {
     return (
       <div className="platform-page">
         <Link href="/projects" className="text-link" style={{ marginBottom: 18, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
@@ -114,9 +194,10 @@ export function ProjectDetailPage() {
     );
   }
 
-  const project = query.data;
   const activeContributors = project.contributors.filter((c) => c.role === 'helper' || c.role === 'member');
   const totalTeamCount = project.teamMembers.length + activeContributors.length;
+  const publicStatusKey = project.publicStatus ?? 'open';
+  const isCompleted = publicStatusKey === 'completed';
 
   return (
     <div className="platform-page">
@@ -128,18 +209,54 @@ export function ProjectDetailPage() {
 
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{project.category} · {project.teamName}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+            <span className="eyebrow" style={{ margin: 0 }}>{project.category} · {project.teamName}</span>
+            <span
+              className={`status-pill ${
+                isCompleted
+                  ? 'status-completed'
+                  : publicStatusKey === 'matched_in_progress'
+                    ? 'status-in_progress'
+                    : 'status-open'
+              }`}
+            >
+              {PUBLIC_STATUS_LABEL[publicStatusKey] ?? 'Open'}
+            </span>
+          </div>
           <h1>{project.title}</h1>
           <p>{project.tagline}</p>
         </div>
         <div className="hero-actions" style={{ margin: 0 }}>
+          {project.hasCaseStudy && (
+            <Link href={`/projects/${project.id}/case-study`} className="button button-primary">
+              <BookOpen size={15} /> View case study
+            </Link>
+          )}
+          {isCompleted && project.isOwner && !project.hasCaseStudy && (
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setShowWriteCaseStudy(true)}
+            >
+              <BookOpen size={15} /> Write case study
+            </button>
+          )}
           <button
             type="button"
-            className="button button-primary"
+            className={`button ${project.hasCaseStudy ? 'button-outline' : 'button-primary'}`}
             onClick={() => requireAuthForOffer('Send offer of help')}
           >
             <UserPlus size={16} /> Offer help
           </button>
+          {project.isOwner && (
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => setShowEditBrief(true)}
+            >
+              <Edit3 size={15} /> Edit brief
+            </button>
+          )}
           <button
             type="button"
             className="button button-outline"
@@ -152,154 +269,326 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      <div className="project-detail-grid">
-        <div className="project-detail-main">
-          <section className="panel" style={{ padding: 24 }}>
-            <span className="overline">Problem it solves</span>
-            <p style={{ marginTop: 8, color: '#F2F7FF' }}>{project.problemSolved}</p>
-
-            <div style={{ marginTop: 22 }}>
-              <span className="overline overline-cyan">
-                <Milestone size={12} /> Current milestone
-              </span>
-              <p style={{ marginTop: 8, color: '#9FB0D0' }}>{project.currentMilestone}</p>
-            </div>
-
-            <div className="project-progress" style={{ marginTop: 18 }}>
-              <div className="project-progress-head">
-                <span>Milestone progress</span>
-                <b>{project.progress}%</b>
-              </div>
-              <div className="bar-track">
-                <i style={{ width: `${project.progress}%` }} />
-              </div>
-            </div>
-
-            <div style={{ marginTop: 22 }}>
-              <span className="overline overline-cyan">Needs from the Ummah</span>
-              <div className="needs-tags" style={{ marginTop: 8 }}>
-                {project.needs.map((need) => (
-                  <span key={need}>{need}</span>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginTop: 22 }}>
-              <span className="overline">
-                <Cpu size={12} /> Tech &amp; AI stack
-              </span>
-              <div className="skill-tags" style={{ marginTop: 8 }}>
-                {project.techStack.map((tech) => (
-                  <span key={tech}>{tech}</span>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid rgba(159, 176, 208, 0.14)' }}>
-              <ShareRow title={project.title} />
-            </div>
-          </section>
-
-          <section className="panel" style={{ padding: 24 }}>
-            <div className="panel-heading">
-              <div>
-                <span className="overline overline-cyan">AI Mentor Recommendations</span>
-                <h2>Suggested mentors for this project</h2>
-              </div>
-            </div>
-            <div className="match-list">
-              {project.recommendedMentors.map((mentor) => (
-                <div className="match-card" key={mentor.expertId}>
-                  <div className="match-avatar">{initials(mentor.name)}</div>
-                  <div className="match-content">
-                    <b>{mentor.name}</b>
-                    <small>
-                      {mentor.profession}
-                      {mentor.location ? ` · ${mentor.location}` : ''}
-                    </small>
-                    <div className="why-match-box">
-                      <Sparkles size={13} />
-                      <p>{mentor.reason}</p>
-                    </div>
-                    <div className="skill-tags">
-                      {mentor.skills.slice(0, 4).map((s) => (
-                        <span key={s}>{s}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="match-side">
-                    <MatchScoreRing score={mentor.score} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+      {/* Team-only Tracker Tab */}
+      {project.isTeamMember && (
+        <div className="tabs" role="tablist" aria-label="Project sections" style={{ marginBottom: 22 }}>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={activeTab === 'overview'}
+            className={activeTab === 'overview' ? 'tab-active' : ''}
+            onClick={() => setActiveTab('overview')}
+          >
+            Overview &amp; Project Brief
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={activeTab === 'tracker'}
+            className={activeTab === 'tracker' ? 'tab-active' : ''}
+            onClick={() => setActiveTab('tracker')}
+          >
+            <ClipboardCheck size={14} style={{ display: 'inline', marginRight: 5 }} />
+            Tracker (Team only)
+          </button>
         </div>
+      )}
 
-        <aside className="project-detail-aside">
-          <section className="panel" style={{ padding: 22 }}>
-            <span className="overline">Project lead</span>
-            <div className="contributor-row" style={{ marginTop: 12 }}>
-              <span className="contributor-avatar">{initials(project.ownerName ?? project.teamName)}</span>
-              <div>
-                <div className="demo-persona-name-row">
-                  <b>{project.ownerName ?? project.teamName}</b>
-                  {project.ownerIsDemo && <span className="demo-pill">DEMO</span>}
+      {activeTab === 'tracker' && project.isTeamMember ? (
+        <div>
+          {engagementsQuery.isLoading ? (
+            <div className="loading-block" role="status">
+              <span className="skeleton-line w-28" />
+              <span className="skeleton-line w-52" />
+            </div>
+          ) : (engagementsQuery.data ?? []).length === 0 ? (
+            <div className="panel" style={{ padding: 28 }}>
+              <h3>No active engagements on this project yet</h3>
+              <p style={{ color: '#9FB0D0', marginTop: 6 }}>
+                Accept a help offer in Requests or invite one of the Closest Matches on the Overview tab to start tracking meetings and outcomes.
+              </p>
+            </div>
+          ) : (
+            <div className="tracker-list">
+              {(engagementsQuery.data ?? []).map((eng) => (
+                <EngagementTrackerPanel
+                  key={eng.id}
+                  engagement={eng}
+                  currentMemberId={session.data?.id ? Number(session.data.id) : null}
+                  showProjectLink={false}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="project-detail-grid">
+          <div className="project-detail-main">
+            {/* Project Brief Card */}
+            <section className="panel project-brief-card" style={{ padding: 24 }}>
+              <div className="panel-heading" style={{ marginBottom: 16 }}>
+                <div>
+                  <span className="overline overline-cyan">Project brief</span>
+                  <h2 style={{ marginTop: 4 }}>What this project needs before you offer help</h2>
                 </div>
-                <small style={{ color: '#9FB0D0' }}>{project.teamName}</small>
+                {project.currentStatus && (
+                  <span className="status-pill status-in_progress">
+                    {BRIEF_STATUS_LABEL[project.currentStatus] ?? project.currentStatus}
+                  </span>
+                )}
               </div>
-            </div>
-          </section>
 
-          <section className="panel" style={{ padding: 22 }}>
-            <div className="panel-heading" style={{ marginBottom: 14 }}>
-              <div>
-                <span className="overline overline-cyan">Team &amp; Contributors</span>
-                <h3 style={{ marginTop: 4 }}>{totalTeamCount} builders</h3>
-              </div>
-              <UsersRound size={18} style={{ color: '#7FEFF2' }} />
-            </div>
+              <div className="brief-section-grid">
+                <div className="brief-section">
+                  <span className="overline">1. Problem &amp; affected community</span>
+                  <p style={{ marginTop: 6, color: '#F2F7FF' }}>
+                    {project.problemSummary || project.problemSolved}
+                  </p>
+                  {(project.affectedCommunity || project.peopleAffectedEstimate) && (
+                    <p style={{ marginTop: 8, color: '#9FB0D0', fontSize: 13 }}>
+                      <b>Who is affected:</b> {project.affectedCommunity || 'Local Muslim community'}
+                      {project.peopleAffectedEstimate
+                        ? ` (~${project.peopleAffectedEstimate.toLocaleString()} people)`
+                        : ''}
+                    </p>
+                  )}
+                </div>
 
-            <div className="contributors-list">
-              {project.teamMembers.map((memberName) => (
-                <div className="contributor-row" key={`core-${memberName}`}>
-                  <span className="contributor-avatar">{initials(memberName)}</span>
-                  <div>
-                    <b>{memberName}</b>
-                    <small style={{ display: 'block', color: '#9FB0D0' }}>Core team</small>
+                <div className="brief-section">
+                  <span className="overline">2. Current situation &amp; what was tried</span>
+                  <p style={{ marginTop: 6, color: '#9FB0D0' }}>
+                    {project.triedBefore || 'Early prototyping underway with local community volunteers.'}
+                  </p>
+                  <p style={{ marginTop: 8, color: '#F2F7FF', fontSize: 14 }}>
+                    <Milestone size={13} style={{ display: 'inline', marginRight: 5, color: '#7FEFF2' }} />
+                    <b>Current milestone:</b> {project.currentMilestone}
+                  </p>
+                </div>
+
+                <div className="brief-section">
+                  <span className="overline overline-cyan">3. Help needed &amp; community benefit</span>
+                  <div className="needs-tags" style={{ marginTop: 8 }}>
+                    {(project.helpSkills && project.helpSkills.length > 0
+                      ? project.helpSkills
+                      : project.needs
+                    ).map((sk) => (
+                      <span key={sk}>{sk}</span>
+                    ))}
+                  </div>
+                  <p style={{ marginTop: 10, color: '#9FB0D0', fontSize: 13 }}>
+                    <Clock3 size={13} style={{ display: 'inline', marginRight: 5 }} />
+                    <b>Estimated commitment:</b> {project.hoursPerWeek ?? 3} hrs / week
+                  </p>
+                  {project.communityBenefit && (
+                    <p style={{ marginTop: 6, color: '#F2F7FF', fontSize: 14 }}>
+                      <b>Community benefit:</b> {project.communityBenefit}
+                    </p>
+                  )}
+                </div>
+
+                <div className="brief-section">
+                  <span className="overline">4. Logistics &amp; meeting preference</span>
+                  <div className="brief-logistics-row">
+                    <span>
+                      <MapPin size={14} />{' '}
+                      {[project.city, project.region, project.country].filter(Boolean).join(', ') || 'Remote / Global'}
+                    </span>
+                    <span>
+                      <Video size={14} />{' '}
+                      {MEETING_PREF_LABEL[project.meetingPreference ?? 'either'] ?? 'Online or in person'}
+                    </span>
+                    <span>
+                      <Clock3 size={14} /> Timeline: {project.timelineUrgency || 'Flexible'}
+                    </span>
                   </div>
                 </div>
-              ))}
-              {activeContributors.map((c) => (
-                <div className="contributor-row" key={`contrib-${c.id}`}>
-                  <span className="contributor-avatar contributor-avatar-helper">{initials(c.memberName)}</span>
-                  <div>
-                    <div className="demo-persona-name-row">
-                      <b>{c.memberName}</b>
-                      {c.isDemo && <span className="demo-pill">DEMO</span>}
+              </div>
+
+              <div className="project-progress" style={{ marginTop: 20 }}>
+                <div className="project-progress-head">
+                  <span>Milestone progress</span>
+                  <b>{project.progress}%</b>
+                </div>
+                <div className="bar-track">
+                  <i style={{ width: `${project.progress}%` }} />
+                </div>
+              </div>
+
+              <div style={{ marginTop: 20 }}>
+                <span className="overline">
+                  <Cpu size={12} /> Tech &amp; AI stack
+                </span>
+                <div className="skill-tags" style={{ marginTop: 8 }}>
+                  {project.techStack.map((tech) => (
+                    <span key={tech}>{tech}</span>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid rgba(159, 176, 208, 0.14)' }}>
+                <ShareRow title={project.title} />
+              </div>
+            </section>
+
+            {/* Closest Matches (Skills + Location Factor + Invite to help) */}
+            <section className="panel" style={{ padding: 24 }}>
+              <div className="panel-heading">
+                <div>
+                  <span className="overline overline-cyan">Skills + Location Ranking</span>
+                  <h2>Closest matches</h2>
+                </div>
+              </div>
+              <div className="match-list">
+                {(project.closestMatches ?? []).map((match) => (
+                  <div className="match-card" key={match.expertId}>
+                    <div className="match-avatar">{initials(match.name)}</div>
+                    <div className="match-content">
+                      <div className="demo-persona-name-row">
+                        <b>{match.name}</b>
+                        <span className="status-pill status-in_progress" style={{ fontSize: 11 }}>
+                          {match.meetingMode}
+                        </span>
+                      </div>
+                      <small>
+                        {match.profession}
+                        {match.location ? ` · ${match.location}` : ''}
+                      </small>
+                      <div className="why-match-box">
+                        <Sparkles size={13} />
+                        <ul className="why-match-list">
+                          {match.whyMatch.map((bullet) => (
+                            <li key={bullet}>{bullet}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="skill-tags">
+                        {match.skills.slice(0, 4).map((s) => (
+                          <span key={s}>{s}</span>
+                        ))}
+                      </div>
                     </div>
-                    <small style={{ display: 'block', color: '#9FB0D0' }}>
-                      Accepted {c.role}{c.note ? ` · ${c.note}` : ''}
-                    </small>
+                    <div className="match-side">
+                      <MatchScoreRing score={match.score} />
+                      {project.isOwner && (
+                        <button
+                          type="button"
+                          className="button button-outline button-compact"
+                          style={{ marginTop: 8 }}
+                          disabled={invitingExpertId === match.expertId}
+                          onClick={() => handleInviteExpert(match)}
+                        >
+                          {invitingExpertId === match.expertId ? (
+                            <LoaderCircle className="spin" size={13} />
+                          ) : (
+                            <Send size={13} />
+                          )}
+                          Invite to help
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </section>
+          </div>
 
-            <button
-              type="button"
-              className="button button-primary"
-              style={{ width: '100%', marginTop: 18 }}
-              onClick={() => requireAuthForOffer('Offer to join team')}
-            >
-              <UserPlus size={15} /> Offer help / Join team
-            </button>
-          </section>
-        </aside>
-      </div>
+          <aside className="project-detail-aside">
+            <section className="panel" style={{ padding: 22 }}>
+              <span className="overline">Project lead</span>
+              <div className="contributor-row" style={{ marginTop: 12 }}>
+                <span className="contributor-avatar">{initials(project.ownerName ?? project.teamName)}</span>
+                <div>
+                  <div className="demo-persona-name-row">
+                    <b>{project.ownerName ?? project.teamName}</b>
+                    {project.ownerIsDemo && <span className="demo-pill">DEMO</span>}
+                  </div>
+                  <small style={{ color: '#9FB0D0' }}>{project.teamName}</small>
+                </div>
+              </div>
+            </section>
+
+            <section className="panel" style={{ padding: 22 }}>
+              <div className="panel-heading" style={{ marginBottom: 14 }}>
+                <div>
+                  <span className="overline overline-cyan">Who is helping</span>
+                  <h3 style={{ marginTop: 4 }}>{totalTeamCount} builders</h3>
+                </div>
+                <UsersRound size={18} style={{ color: '#7FEFF2' }} />
+              </div>
+
+              <div className="contributors-list">
+                {project.teamMembers.map((memberName) => (
+                  <div className="contributor-row" key={`core-${memberName}`}>
+                    <span className="contributor-avatar">{initials(memberName)}</span>
+                    <div>
+                      <b>{memberName}</b>
+                      <small style={{ display: 'block', color: '#9FB0D0' }}>Core team</small>
+                    </div>
+                  </div>
+                ))}
+                {activeContributors.map((c) => (
+                  <div className="contributor-row" key={`contrib-${c.id}`}>
+                    <span className="contributor-avatar contributor-avatar-helper">{initials(c.memberName)}</span>
+                    <div>
+                      <div className="demo-persona-name-row">
+                        <b>{c.memberName}</b>
+                        {c.isDemo && <span className="demo-pill">DEMO</span>}
+                      </div>
+                      <small style={{ display: 'block', color: '#9FB0D0' }}>
+                        Accepted {c.role}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="button button-primary"
+                style={{ width: '100%', marginTop: 18 }}
+                onClick={() => requireAuthForOffer('Offer to join team')}
+              >
+                <UserPlus size={15} /> Offer help / Join team
+              </button>
+            </section>
+          </aside>
+        </div>
+      )}
 
       {offerTarget && (
         <OfferHelpModal target={offerTarget} onClose={() => setOfferTarget(null)} />
+      )}
+
+      {showEditBrief && (
+        <ProjectBriefWizard
+          mode="edit-project"
+          initialValues={project}
+          isPending={updateProject.isPending}
+          onClose={() => setShowEditBrief(false)}
+          onSubmit={(values) => {
+            updateProject.mutate(
+              { id: project.id, data: values },
+              {
+                onSuccess: () => {
+                  setShowEditBrief(false);
+                  toast({ title: 'Project brief updated' });
+                  query.refetch();
+                },
+                onError: (err) => {
+                  toast({ title: 'Could not update brief', description: err.message, variant: 'destructive' });
+                },
+              },
+            );
+          }}
+        />
+      )}
+
+      {showWriteCaseStudy && (
+        <WriteCaseStudyModal
+          project={project}
+          onClose={() => setShowWriteCaseStudy(false)}
+          onPublished={() => setLocation(`/projects/${project.id}/case-study`)}
+        />
       )}
     </div>
   );

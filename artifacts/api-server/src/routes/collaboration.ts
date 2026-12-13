@@ -2,8 +2,10 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
+  activityEventsTable,
   communityMembersTable,
   db,
+  engagementsTable,
   expertsTable,
   helpOffersTable,
   mentorshipApplicationsTable,
@@ -97,7 +99,7 @@ async function resolveTarget(
   };
 }
 
-// POST /api/help-offers
+// POST /api/help-offers (supports both direction='offer' and direction='invite')
 router.post("/help-offers", async (req, res): Promise<void> => {
   const member = await currentMember(req);
   if (!member) {
@@ -108,6 +110,9 @@ router.post("/help-offers", async (req, res): Promise<void> => {
   const schema = z.object({
     targetType: z.enum(["project", "problem", "circle"]),
     targetId: z.coerce.number().int().positive(),
+    direction: z.enum(["offer", "invite"]).optional().default("offer"),
+    expertId: z.coerce.number().int().positive().optional(),
+    helperMemberId: z.coerce.number().int().positive().optional(),
     message: z.string().trim().min(5, "Please include a short message (at least 5 characters).").max(1500),
     skills: z.string().trim().max(400).optional().default(""),
     hoursPerWeek: z.coerce.number().int().min(1).max(60).nullable().optional(),
@@ -125,7 +130,59 @@ router.post("/help-offers", async (req, res): Promise<void> => {
     return;
   }
 
-  // Prevent duplicate pending offer by same helper on same target
+  const direction = parsed.data.direction;
+  const isJudge = getDemoPersonaKey(member.email) === "judge";
+  let helperMemberId = member.id;
+  let ownerMemberId = target.ownerMemberId;
+
+  if (direction === "invite") {
+    if (target.ownerMemberId !== member.id && !isJudge) {
+      res.status(403).json({ error: "Only the project owner can invite experts to help." });
+      return;
+    }
+    ownerMemberId = target.ownerMemberId;
+    if (parsed.data.helperMemberId) {
+      helperMemberId = parsed.data.helperMemberId;
+    } else if (parsed.data.expertId) {
+      const [exp] = await db
+        .select()
+        .from(expertsTable)
+        .where(eq(expertsTable.id, parsed.data.expertId))
+        .limit(1);
+      if (!exp) {
+        res.status(404).json({ error: "Expert not found." });
+        return;
+      }
+      if (exp.memberId) {
+        helperMemberId = exp.memberId;
+      } else {
+        const seedSlug = (exp.seedKey || `expert-${exp.id}`).toLowerCase();
+        const [ensured] = await db
+          .insert(communityMembersTable)
+          .values({
+            clerkId: `seed-${seedSlug}`,
+            email: `${seedSlug}@aiforislam.com`,
+            name: exp.name,
+            isDemo: true,
+          })
+          .onConflictDoUpdate({
+            target: communityMembersTable.clerkId,
+            set: { name: exp.name },
+          })
+          .returning();
+        await db
+          .update(expertsTable)
+          .set({ memberId: ensured.id })
+          .where(eq(expertsTable.id, exp.id));
+        helperMemberId = ensured.id;
+      }
+    } else {
+      res.status(400).json({ error: "Please specify an expert to invite." });
+      return;
+    }
+  }
+
+  // Prevent duplicate pending offer/invite for same helper on same target
   const [duplicate] = await db
     .select({ id: helpOffersTable.id })
     .from(helpOffersTable)
@@ -133,7 +190,7 @@ router.post("/help-offers", async (req, res): Promise<void> => {
       and(
         eq(helpOffersTable.targetType, parsed.data.targetType),
         eq(helpOffersTable.targetId, parsed.data.targetId),
-        eq(helpOffersTable.helperMemberId, member.id),
+        eq(helpOffersTable.helperMemberId, helperMemberId),
         eq(helpOffersTable.status, "pending"),
       ),
     )
@@ -141,7 +198,10 @@ router.post("/help-offers", async (req, res): Promise<void> => {
 
   if (duplicate) {
     res.status(409).json({
-      error: "You already have a pending offer on this item. Check My offers to update or withdraw it.",
+      error:
+        direction === "invite"
+          ? "There is already a pending invite or offer for this expert on this item."
+          : "You already have a pending offer on this item. Check My offers to update or withdraw it.",
     });
     return;
   }
@@ -151,8 +211,9 @@ router.post("/help-offers", async (req, res): Promise<void> => {
     .values({
       targetType: parsed.data.targetType,
       targetId: parsed.data.targetId,
-      helperMemberId: member.id,
-      ownerMemberId: target.ownerMemberId,
+      helperMemberId,
+      ownerMemberId,
+      direction,
       message: parsed.data.message,
       skills: parsed.data.skills,
       hoursPerWeek: parsed.data.hoursPerWeek ?? null,
@@ -160,15 +221,48 @@ router.post("/help-offers", async (req, res): Promise<void> => {
     })
     .returning();
 
-  // Notify owner if different from helper
-  if (target.ownerMemberId !== member.id) {
-    await db.insert(notificationsTable).values({
-      memberId: target.ownerMemberId,
-      kind: "offer_received",
-      title: `New help offer on ${target.title}`,
-      body: `${member.name} offered to help: "${parsed.data.message.slice(0, 140)}"`,
-      link: "/requests",
-      read: false,
+  if (direction === "invite") {
+    if (helperMemberId !== member.id) {
+      await db.insert(notificationsTable).values({
+        memberId: helperMemberId,
+        kind: "invite_received",
+        title: `${member.name} invited you to help on ${target.title}`,
+        body: parsed.data.message.slice(0, 160),
+        link: "/requests",
+        read: false,
+      });
+    }
+    const [invitedMember] = await db
+      .select({ name: communityMembersTable.name })
+      .from(communityMembersTable)
+      .where(eq(communityMembersTable.id, helperMemberId))
+      .limit(1);
+    await db.insert(activityEventsTable).values({
+      type: "offer_created",
+      actorMemberId: member.id,
+      targetType: parsed.data.targetType,
+      targetId: parsed.data.targetId,
+      message: `${member.name} invited ${invitedMember?.name ?? "an expert"} to help on ${target.title}`,
+      isPublic: true,
+    });
+  } else {
+    if (ownerMemberId !== member.id) {
+      await db.insert(notificationsTable).values({
+        memberId: ownerMemberId,
+        kind: "offer_received",
+        title: `New help offer on ${target.title}`,
+        body: `${member.name} offered to help: "${parsed.data.message.slice(0, 140)}"`,
+        link: "/requests",
+        read: false,
+      });
+    }
+    await db.insert(activityEventsTable).values({
+      type: "offer_created",
+      actorMemberId: member.id,
+      targetType: parsed.data.targetType,
+      targetId: parsed.data.targetId,
+      message: `${member.name} offered help on ${target.title}`,
+      isPublic: true,
     });
   }
 
@@ -241,6 +335,7 @@ router.get("/help-offers", async (req, res): Promise<void> => {
 
     return {
       ...o,
+      direction: (o.direction ?? "offer") as "offer" | "invite",
       targetTitle,
       targetLink,
       helperName: helper?.name ?? "Community member",
@@ -251,8 +346,24 @@ router.get("/help-offers", async (req, res): Promise<void> => {
     };
   };
 
-  const incoming = offers.filter((o) => o.ownerMemberId === member.id).map(enrich);
-  const outgoing = offers.filter((o) => o.helperMemberId === member.id).map(enrich);
+  // Incoming = offers on items I own OR invites sent to me as an expert
+  const incoming = offers
+    .filter((o) => {
+      const dir = o.direction ?? "offer";
+      return (dir === "offer" && o.ownerMemberId === member.id) ||
+        (dir === "invite" && o.helperMemberId === member.id);
+    })
+    .map(enrich);
+
+  // Outgoing = offers I sent OR invites I sent as an owner
+  const outgoing = offers
+    .filter((o) => {
+      const dir = o.direction ?? "offer";
+      return (dir === "offer" && o.helperMemberId === member.id) ||
+        (dir === "invite" && o.ownerMemberId === member.id);
+    })
+    .map(enrich);
+
   const pendingIncomingCount = incoming.filter((o) => o.status === "pending").length;
 
   res.json({
@@ -303,15 +414,23 @@ router.patch("/help-offers/:id", async (req, res): Promise<void> => {
 
   const nextStatus = parsed.data.status;
   const isJudge = getDemoPersonaKey(member.email) === "judge";
+  const dir = offer.direction ?? "offer";
 
   if (nextStatus === "withdrawn") {
-    if (offer.helperMemberId !== member.id) {
-      res.status(403).json({ error: "Only the person who sent this offer can withdraw it." });
+    const senderId = dir === "invite" ? offer.ownerMemberId : offer.helperMemberId;
+    if (senderId !== member.id) {
+      res.status(403).json({ error: "Only the person who sent this request can withdraw it." });
       return;
     }
   } else {
-    if (offer.ownerMemberId !== member.id && !isJudge) {
-      res.status(403).json({ error: "Only the project or circle owner can accept or decline this offer." });
+    const deciderId = dir === "invite" ? offer.helperMemberId : offer.ownerMemberId;
+    if (deciderId !== member.id && !isJudge) {
+      res.status(403).json({
+        error:
+          dir === "invite"
+            ? "Only the invited expert can accept or decline this invite."
+            : "Only the project or circle owner can accept or decline this offer.",
+      });
       return;
     }
   }
@@ -335,6 +454,8 @@ router.patch("/help-offers/:id", async (req, res): Promise<void> => {
   );
   const targetTitle = target?.title ?? "this initiative";
   const targetLink = target?.link ?? "/projects";
+
+  let createdEngagementId: number | null = null;
 
   if (nextStatus === "accepted" && helper) {
     if (offer.targetType === "project") {
@@ -393,20 +514,61 @@ router.patch("/help-offers/:id", async (req, res): Promise<void> => {
       }
     }
 
+    // Create engagement with contacted_at = now
+    const [eng] = await db
+      .insert(engagementsTable)
+      .values({
+        helpOfferId: offer.id,
+        targetType: offer.targetType,
+        targetId: offer.targetId,
+        ownerMemberId: offer.ownerMemberId,
+        helperMemberId: offer.helperMemberId,
+        status: "active",
+        contactedAt: decidedAt,
+        createdAt: decidedAt,
+        updatedAt: decidedAt,
+      })
+      .returning();
+    createdEngagementId = eng.id;
+
+    // Notify the counterparty
+    const notifyMemberId = dir === "invite" ? offer.ownerMemberId : helper.id;
     await db.insert(notificationsTable).values({
-      memberId: helper.id,
+      memberId: notifyMemberId,
       kind: "offer_accepted",
-      title: `Your offer to help ${targetTitle} was accepted`,
-      body: `${member.name} accepted your offer and added you to the team.`,
+      title:
+        dir === "invite"
+          ? `${helper.name} accepted your invite to help ${targetTitle}`
+          : `Your offer to help ${targetTitle} was accepted`,
+      body:
+        dir === "invite"
+          ? `${helper.name} joined the team. Open Tracker to propose your first meeting.`
+          : `${member.name} accepted your offer and added you to the team.`,
       link: targetLink,
       read: false,
     });
+
+    await db.insert(activityEventsTable).values({
+      type: "offer_accepted",
+      actorMemberId: member.id,
+      targetType: offer.targetType,
+      targetId: offer.targetId,
+      message: `${targetTitle} matched with ${helper.name}`,
+      isPublic: true,
+    });
   } else if (nextStatus === "declined" && helper) {
+    const notifyMemberId = dir === "invite" ? offer.ownerMemberId : helper.id;
     await db.insert(notificationsTable).values({
-      memberId: helper.id,
+      memberId: notifyMemberId,
       kind: "offer_declined",
-      title: `Update on your offer to help ${targetTitle}`,
-      body: `${member.name} declined this offer for now. Thank you for offering your skills.`,
+      title:
+        dir === "invite"
+          ? `${helper.name} declined the invite for ${targetTitle}`
+          : `Update on your offer to help ${targetTitle}`,
+      body:
+        dir === "invite"
+          ? `${helper.name} is unavailable right now.`
+          : `${member.name} declined this offer for now. Thank you for offering your skills.`,
       link: "/requests",
       read: false,
     });
@@ -414,6 +576,7 @@ router.patch("/help-offers/:id", async (req, res): Promise<void> => {
 
   res.json({
     ...updated,
+    engagementId: createdEngagementId,
     targetTitle,
     targetLink,
   });

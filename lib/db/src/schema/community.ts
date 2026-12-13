@@ -28,6 +28,8 @@ export const expertsTable = pgTable(
     skills: text("skills").array().notNull(),
     languages: text("languages").array().notNull(),
     location: text("location").notNull(),
+    city: text("city"),
+    country: text("country"),
     timezone: text("timezone").notNull(),
     availability: text("availability").notNull(),
     pledgedHours: real("pledged_hours").notNull(),

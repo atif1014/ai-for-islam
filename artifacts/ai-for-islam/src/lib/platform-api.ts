@@ -15,6 +15,48 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+const rootApiBase = `${import.meta.env.BASE_URL}api`;
+
+async function rootApiJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${rootApiBase}${path}`, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(body.error || `Request failed (${res.status})`);
+  }
+  return body as T;
+}
+
+export const SKILL_FAMILY_OPTIONS = [
+  'Technology & Design',
+  'Legal',
+  'Finance & Zakat',
+  'Education',
+  'Health & Medical',
+  'Mental Health',
+  'Media & Communications',
+  'Planning & Environment',
+] as const;
+
+export interface ProjectBriefFields {
+  problemSummary?: string | null;
+  affectedCommunity?: string | null;
+  peopleAffectedEstimate?: number | null;
+  currentStatus?: 'idea' | 'started' | 'stuck' | 'needs_scaling' | null;
+  triedBefore?: string | null;
+  helpSkills?: string[] | null;
+  hoursPerWeek?: number | null;
+  communityBenefit?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  meetingPreference?: 'online' | 'in_person' | 'either' | null;
+  timelineUrgency?: string | null;
+}
+
 export interface PlatformOverview {
   expertsJoined: number;
   needsPosted: number;
@@ -99,20 +141,300 @@ export interface SystemStatus {
   error?: string;
 }
 
-const rootApiBase = `${import.meta.env.BASE_URL}api`;
-
-async function rootApiJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${rootApiBase}${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(body.error || `Request failed (${res.status})`);
-  }
-  return body as T;
+export interface RecommendedMentor {
+  expertId: number;
+  memberId?: number | null;
+  name: string;
+  profession: string;
+  location?: string;
+  city?: string | null;
+  country?: string | null;
+  availability?: string;
+  pledgedHours?: number;
+  category?: string;
+  skills: string[];
+  score: number;
+  reason: string;
 }
+
+export interface ClosestMatchItem extends RecommendedMentor {
+  locationMatch: 'same_city' | 'same_country' | 'online_only';
+  locationLabel: string;
+  canMeetInPerson: boolean;
+  meetingMode: 'In person or online' | 'Online';
+  whyMatch: string[];
+}
+
+export interface ProblemSolver {
+  id: number;
+  problemId: number;
+  solverName: string;
+  note: string;
+}
+
+export interface ProblemItem extends ProjectBriefFields {
+  id: number;
+  authorName: string;
+  organization: string;
+  category: string;
+  title: string;
+  description: string;
+  summary: string;
+  rootCauses: string[];
+  solutionPlan: string[];
+  skillsNeeded: string[];
+  urgency: 'urgent' | 'soon' | 'flexible';
+  status: 'open' | 'in_progress' | 'solved';
+  solvers: ProblemSolver[];
+  recommendedExperts: RecommendedMentor[];
+}
+
+export interface ProblemAnalysis {
+  title: string;
+  category: string;
+  summary: string;
+  rootCauses: string[];
+  solutionPlan: string[];
+  skillsNeeded: string[];
+  urgency: 'urgent' | 'soon' | 'flexible';
+  recommendedExperts: RecommendedMentor[];
+  aiPowered: boolean;
+}
+
+export interface ProjectContributor {
+  id: number;
+  projectId: number;
+  memberId?: number | null;
+  memberName: string;
+  role: 'follower' | 'helper' | 'member';
+  note?: string;
+  isDemo?: boolean;
+}
+
+export interface ProjectItem extends ProjectBriefFields {
+  id: number;
+  memberId?: number | null;
+  ownerName?: string;
+  ownerIsDemo?: boolean;
+  publicStatus?: 'open' | 'matched_in_progress' | 'completed';
+  hasCaseStudy?: boolean;
+  title: string;
+  tagline: string;
+  problemSolved: string;
+  teamName: string;
+  teamMembers: string[];
+  currentMilestone: string;
+  techStack: string[];
+  progress: number;
+  needs: string[];
+  category: string;
+  followersCount: number;
+  status: string;
+  contributors: ProjectContributor[];
+}
+
+export interface ProjectDetailItem extends ProjectItem {
+  isTeamMember: boolean;
+  isOwner: boolean;
+  recommendedMentors: RecommendedMentor[];
+  closestMatches: ClosestMatchItem[];
+}
+
+export interface HelpOfferItem {
+  id: number;
+  direction?: 'offer' | 'invite';
+  targetType: 'project' | 'problem' | 'circle';
+  targetId: number;
+  targetTitle: string;
+  targetLink: string;
+  helperMemberId: number;
+  helperName: string;
+  helperIsDemo: boolean;
+  helperProfession: string;
+  ownerMemberId: number;
+  ownerName: string;
+  ownerIsDemo: boolean;
+  message: string;
+  skills: string;
+  hoursPerWeek: number | null;
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+  createdAt: string;
+  decidedAt: string | null;
+  engagementId?: number | null;
+}
+
+export interface HelpOffersResponse {
+  incoming: HelpOfferItem[];
+  outgoing: HelpOfferItem[];
+  pendingIncomingCount: number;
+}
+
+export interface NotificationRecord {
+  id: number;
+  memberId: number;
+  kind: string;
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  unreadCount: number;
+  notifications: NotificationRecord[];
+}
+
+export interface EngagementMeetingItem {
+  id: number;
+  engagementId: number;
+  proposedByMemberId: number;
+  proposedByName: string;
+  meetingType: 'online' | 'in_person';
+  meetingLink: string | null;
+  place: string | null;
+  city: string | null;
+  startsAt: string;
+  timezone: string;
+  status: 'proposed' | 'confirmed' | 'cancelled' | 'held';
+  confirmedByMemberId: number | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  ownerHeldAt: string | null;
+  helperHeldAt: string | null;
+  attendees: string[];
+  createdAt: string;
+}
+
+export interface EngagementUpdateItem {
+  id: number;
+  engagementId: number;
+  meetingId: number | null;
+  authorMemberId: number;
+  authorName: string;
+  authorIsDemo: boolean;
+  summary: string;
+  nextStep: string;
+  createdAt: string;
+}
+
+export interface EngagementItem {
+  id: number;
+  helpOfferId: number | null;
+  targetType: 'project' | 'problem' | 'circle';
+  targetId: number;
+  targetTitle: string;
+  targetLink: string;
+  ownerMemberId: number;
+  ownerName: string;
+  ownerIsDemo: boolean;
+  helperMemberId: number;
+  helperName: string;
+  helperIsDemo: boolean;
+  helperProfession: string;
+  status: 'active' | 'continuing' | 'didnt_work_out' | 'referred' | 'completed';
+  contactedAt: string;
+  outcome: string | null;
+  outcomeReason: 'skills_mismatch' | 'timing' | 'scope_changed' | 'other' | null;
+  outcomeNote: string | null;
+  referredMemberId: number | null;
+  referredName: string | null;
+  referredMemberName: string | null;
+  viewerRole: 'owner' | 'helper' | 'judge';
+  hasConfirmedMeeting: boolean;
+  hasHeldMeeting: boolean;
+  nextAction: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  meetings: EngagementMeetingItem[];
+  updates: EngagementUpdateItem[];
+}
+
+export interface UpcomingMeetingItem {
+  id: number;
+  engagementId: number;
+  targetType: string;
+  targetId: number;
+  targetTitle: string;
+  targetLink: string;
+  meetingType: 'online' | 'in_person';
+  meetingLink: string | null;
+  place: string | null;
+  city: string | null;
+  startsAt: string;
+  timezone: string;
+  status: string;
+  counterpartyName: string;
+  ownerName: string;
+  helperName: string;
+}
+
+export interface PublicActivityEvent {
+  id: number;
+  type: string;
+  targetType: string;
+  targetId: number;
+  targetLink: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface CaseStudyItem {
+  id: number;
+  projectId: number;
+  projectTitle: string;
+  projectTagline: string;
+  projectCategory: string;
+  projectCity: string | null;
+  projectCountry: string | null;
+  problem: string;
+  mainIssue: string;
+  approach: string;
+  toolsUsed: string[];
+  outcome: string;
+  lessonsLearned: string;
+  communityImpact: string;
+  teamSummary: string;
+  timelineSummary: string;
+  isDemo: boolean;
+  publishedAt: string;
+  authors: Array<{ name: string; role: string }>;
+  meetingCount: number;
+  firstMeetingAt: string | null;
+  lastMeetingAt: string | null;
+  completedAt: string;
+}
+
+export interface MentorshipCircle {
+  id: number;
+  title: string;
+  track: string;
+  mentorName: string;
+  mentorProfession: string;
+  description: string;
+  schedule: string;
+  capacity: number;
+  enrolledCount: number;
+  skills: string[];
+}
+
+export interface MentorshipApplication {
+  id: number;
+  circleId: number | null;
+  applicantName: string;
+  applicantRole: string;
+  track: string;
+  goals: string;
+  matchedMentorName: string;
+  matchScore: number;
+  matchReason: string;
+  sessionRequested: boolean;
+  status: string;
+  aiPowered?: boolean;
+}
+
+// ==================== HOOKS ====================
 
 export function useAiTools(params?: { category?: string; q?: string; limit?: number }) {
   const search = new URLSearchParams();
@@ -160,158 +482,6 @@ export function useSystemStatus() {
     refetchInterval: 30_000,
     retry: false,
   });
-}
-
-export interface RecommendedMentor {
-  expertId: number;
-  name: string;
-  profession: string;
-  location?: string;
-  category?: string;
-  skills: string[];
-  score: number;
-  reason: string;
-}
-
-export interface ProblemSolver {
-  id: number;
-  problemId: number;
-  solverName: string;
-  note: string;
-}
-
-export interface ProblemItem {
-  id: number;
-  authorName: string;
-  organization: string;
-  category: string;
-  title: string;
-  description: string;
-  summary: string;
-  rootCauses: string[];
-  solutionPlan: string[];
-  skillsNeeded: string[];
-  urgency: 'urgent' | 'soon' | 'flexible';
-  status: 'open' | 'in_progress' | 'solved';
-  solvers: ProblemSolver[];
-  recommendedExperts: RecommendedMentor[];
-}
-
-export interface ProblemAnalysis {
-  title: string;
-  category: string;
-  summary: string;
-  rootCauses: string[];
-  solutionPlan: string[];
-  skillsNeeded: string[];
-  urgency: 'urgent' | 'soon' | 'flexible';
-  recommendedExperts: RecommendedMentor[];
-  aiPowered: boolean;
-}
-
-export interface ProjectContributor {
-  id: number;
-  projectId: number;
-  memberId?: number | null;
-  memberName: string;
-  role: 'follower' | 'helper' | 'member';
-  note: string;
-  isDemo?: boolean;
-}
-
-export interface ProjectItem {
-  id: number;
-  memberId?: number | null;
-  ownerName?: string;
-  ownerIsDemo?: boolean;
-  title: string;
-  tagline: string;
-  problemSolved: string;
-  teamName: string;
-  teamMembers: string[];
-  currentMilestone: string;
-  techStack: string[];
-  progress: number;
-  needs: string[];
-  category: string;
-  followersCount: number;
-  status: string;
-  contributors: ProjectContributor[];
-}
-
-export interface ProjectDetailItem extends ProjectItem {
-  recommendedMentors: RecommendedMentor[];
-}
-
-export interface HelpOfferItem {
-  id: number;
-  targetType: 'project' | 'problem' | 'circle';
-  targetId: number;
-  targetTitle: string;
-  targetLink: string;
-  helperMemberId: number;
-  helperName: string;
-  helperIsDemo: boolean;
-  helperProfession: string;
-  ownerMemberId: number;
-  ownerName: string;
-  ownerIsDemo: boolean;
-  message: string;
-  skills: string;
-  hoursPerWeek: number | null;
-  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
-  createdAt: string;
-  decidedAt: string | null;
-}
-
-export interface HelpOffersResponse {
-  incoming: HelpOfferItem[];
-  outgoing: HelpOfferItem[];
-  pendingIncomingCount: number;
-}
-
-export interface NotificationRecord {
-  id: number;
-  memberId: number;
-  kind: string;
-  title: string;
-  body: string;
-  link: string;
-  read: boolean;
-  createdAt: string;
-}
-
-export interface NotificationsResponse {
-  unreadCount: number;
-  notifications: NotificationRecord[];
-}
-
-export interface MentorshipCircle {
-  id: number;
-  title: string;
-  track: string;
-  mentorName: string;
-  mentorProfession: string;
-  description: string;
-  schedule: string;
-  capacity: number;
-  enrolledCount: number;
-  skills: string[];
-}
-
-export interface MentorshipApplication {
-  id: number;
-  circleId: number | null;
-  applicantName: string;
-  applicantRole: string;
-  track: string;
-  goals: string;
-  matchedMentorName: string;
-  matchScore: number;
-  matchReason: string;
-  sessionRequested: boolean;
-  status: string;
-  aiPowered?: boolean;
 }
 
 export function usePlatformOverview() {
@@ -386,6 +556,18 @@ export function useProject(projectId: number | null) {
   });
 }
 
+export function useUpdateProject() {
+  const qc = useQueryClient();
+  return useMutation<ProjectItem, Error, { id: number; data: Record<string, unknown> }>({
+    mutationFn: ({ id, data }) =>
+      apiJson(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects', vars.id] });
+    },
+  });
+}
+
 export function useHelpOffers(enabled = true) {
   return useQuery<HelpOffersResponse>({
     queryKey: ['collaboration', 'help-offers'],
@@ -402,6 +584,9 @@ export function useCreateHelpOffer() {
     {
       targetType: 'project' | 'problem' | 'circle';
       targetId: number;
+      direction?: 'offer' | 'invite';
+      expertId?: number;
+      helperMemberId?: number;
       message: string;
       skills: string;
       hoursPerWeek?: number | null;
@@ -415,6 +600,7 @@ export function useCreateHelpOffer() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['collaboration', 'help-offers'] });
       qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'activity'] });
       qc.invalidateQueries({ queryKey: ['system', 'status'] });
     },
   });
@@ -435,6 +621,8 @@ export function useUpdateHelpOfferStatus() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['collaboration', 'help-offers'] });
       qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'engagements'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'activity'] });
       qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
       qc.invalidateQueries({ queryKey: ['platform', 'problems'] });
       qc.invalidateQueries({ queryKey: ['platform', 'mentorship'] });
@@ -475,6 +663,182 @@ export function useMarkAllNotificationsRead() {
   });
 }
 
+// Engagements, Meetings, Updates & Outcomes
+export function useEngagements(enabled = true, projectId?: number | null) {
+  const qs = projectId ? `?projectId=${projectId}` : '';
+  return useQuery<EngagementItem[]>({
+    queryKey: ['collaboration', 'engagements', projectId ?? 'all'],
+    enabled,
+    queryFn: () => rootApiJson(`/engagements${qs}`),
+    retry: false,
+  });
+}
+
+export function useUpcomingMeetings(enabled = true) {
+  return useQuery<UpcomingMeetingItem[]>({
+    queryKey: ['collaboration', 'upcoming-meetings'],
+    enabled,
+    queryFn: () => rootApiJson('/meetings/upcoming'),
+  });
+}
+
+export function useProposeMeeting() {
+  const qc = useQueryClient();
+  return useMutation<
+    EngagementMeetingItem,
+    Error,
+    {
+      engagementId: number;
+      meetingType: 'online' | 'in_person';
+      meetingLink?: string | null;
+      place?: string | null;
+      city?: string | null;
+      startsAt: string;
+      timezone: string;
+    }
+  >({
+    mutationFn: ({ engagementId, ...payload }) =>
+      rootApiJson(`/engagements/${engagementId}/meetings`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'engagements'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'upcoming-meetings'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+    },
+  });
+}
+
+export function useUpdateMeeting() {
+  const qc = useQueryClient();
+  return useMutation<
+    EngagementMeetingItem,
+    Error,
+    {
+      engagementId: number;
+      meetingId: number;
+      action: 'confirm' | 'cancel' | 'mark_held';
+      side?: 'owner' | 'helper';
+    }
+  >({
+    mutationFn: ({ engagementId, meetingId, ...payload }) =>
+      rootApiJson(`/engagements/${engagementId}/meetings/${meetingId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'engagements'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'upcoming-meetings'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+    },
+  });
+}
+
+export function useCreateEngagementUpdate() {
+  const qc = useQueryClient();
+  return useMutation<
+    EngagementUpdateItem,
+    Error,
+    { engagementId: number; meetingId?: number | null; summary: string; nextStep: string }
+  >({
+    mutationFn: ({ engagementId, ...payload }) =>
+      rootApiJson(`/engagements/${engagementId}/updates`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'engagements'] });
+    },
+  });
+}
+
+export function useSetEngagementOutcome() {
+  const qc = useQueryClient();
+  return useMutation<
+    EngagementItem,
+    Error,
+    {
+      engagementId: number;
+      status: 'continuing' | 'didnt_work_out' | 'referred' | 'completed';
+      outcomeReason?: 'skills_mismatch' | 'timing' | 'scope_changed' | 'other' | null;
+      outcomeNote?: string | null;
+      referredMemberId?: number | null;
+      referredName?: string | null;
+    }
+  >({
+    mutationFn: ({ engagementId, ...payload }) =>
+      rootApiJson(`/engagements/${engagementId}/outcome`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'engagements'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'activity'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
+    },
+  });
+}
+
+// Public Activity & Case Studies
+export function usePublicActivity(limit = 15, type = 'all') {
+  const search = new URLSearchParams({ limit: String(limit) });
+  if (type && type !== 'all') search.set('type', type);
+  return useQuery<PublicActivityEvent[]>({
+    queryKey: ['collaboration', 'activity', limit, type],
+    queryFn: () => rootApiJson(`/activity?${search.toString()}`),
+  });
+}
+
+export function useCaseStudies() {
+  return useQuery<CaseStudyItem[]>({
+    queryKey: ['collaboration', 'case-studies'],
+    queryFn: () => rootApiJson('/case-studies'),
+  });
+}
+
+export function useProjectCaseStudy(projectId: number | null) {
+  return useQuery<CaseStudyItem>({
+    queryKey: ['collaboration', 'case-studies', projectId],
+    enabled: projectId !== null && Number.isFinite(projectId),
+    queryFn: () => rootApiJson(`/projects/${projectId}/case-study`),
+    retry: false,
+  });
+}
+
+export function usePublishCaseStudy() {
+  const qc = useQueryClient();
+  return useMutation<
+    CaseStudyItem,
+    Error,
+    {
+      projectId: number;
+      problem: string;
+      mainIssue: string;
+      approach: string;
+      toolsUsed: string[];
+      outcome: string;
+      lessonsLearned: string;
+      communityImpact: string;
+      teamSummary: string;
+      timelineSummary: string;
+    }
+  >({
+    mutationFn: ({ projectId, ...payload }) =>
+      rootApiJson(`/projects/${projectId}/case-study`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'case-studies'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'case-studies', vars.projectId] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'activity'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects', vars.projectId] });
+    },
+  });
+}
+
 export function useResetDemoData() {
   const qc = useQueryClient();
   return useMutation<{ ok: boolean; resetAt: string }, Error, void>({
@@ -486,7 +850,7 @@ export function useResetDemoData() {
 }
 
 export function useProjectMentors(projectId: number | null) {
-  return useQuery<RecommendedMentor[]>({
+  return useQuery<ClosestMatchItem[]>({
     queryKey: ['platform', 'projects', projectId, 'mentors'],
     enabled: projectId !== null,
     queryFn: () => apiJson(`/projects/${projectId}/mentors`),
