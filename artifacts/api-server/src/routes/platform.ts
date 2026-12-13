@@ -3,9 +3,11 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
   aiToolsTable,
+  communityMembersTable,
   db,
   directoryLinksTable,
   expertsTable,
+  helpOffersTable,
   matchesTable,
   mentorshipApplicationsTable,
   mentorshipCirclesTable,
@@ -26,7 +28,7 @@ const router: IRouter = Router();
 
 // Combined Impact Overview (includes problems solved, active projects, mentorship matches, needs, experts, hours)
 router.get("/platform/overview", async (_req, res): Promise<void> => {
-  const [experts, needs, matches, problems, projects, circles, applications, [toolsRow], [dirRow]] = await Promise.all([
+  const [experts, needs, matches, problems, projects, circles, applications, [toolsRow], [dirRow], [acceptedOffersRow]] = await Promise.all([
     db.select().from(expertsTable),
     db.select().from(needsTable),
     db.select().from(matchesTable),
@@ -41,6 +43,11 @@ router.get("/platform/overview", async (_req, res): Promise<void> => {
         total: sql<number>`COUNT(*)::int`,
       })
       .from(directoryLinksTable),
+    db
+      .select({
+        accepted: sql<number>`COUNT(*) FILTER (WHERE ${helpOffersTable.status} = 'accepted')::int`,
+      })
+      .from(helpOffersTable),
   ]);
 
   const hoursPledged = experts.reduce((sum, e) => sum + Number(e.pledgedHours || 0), 0);
@@ -73,6 +80,7 @@ router.get("/platform/overview", async (_req, res): Promise<void> => {
     activeProjects,
     mentorshipCircles: circles.length,
     mentorshipMatches,
+    helpOffersAccepted: acceptedOffersRow?.accepted ?? 0,
     toolsCount: toolsRow?.count ?? 0,
     directoryVerified: dirRow?.verified ?? 0,
     directoryTotal: dirRow?.total ?? 0,
@@ -238,24 +246,83 @@ router.patch("/platform/problems/:id/status", async (req, res): Promise<void> =>
 // ==================== PROJECTS SHOWCASE ====================
 
 router.get("/platform/projects", async (_req, res): Promise<void> => {
-  const [projects, members] = await Promise.all([
+  const [projects, members, communityMembers] = await Promise.all([
     db.select().from(projectsTable).orderBy(desc(projectsTable.followersCount)),
     db.select().from(projectMembersTable),
+    db.select({
+      id: communityMembersTable.id,
+      name: communityMembersTable.name,
+      isDemo: communityMembersTable.isDemo,
+    }).from(communityMembersTable),
   ]);
 
-  const membersByProject = new Map<number, typeof members>();
+  const cmMap = new Map(communityMembers.map((m) => [m.id, m]));
+  const membersByProject = new Map<number, Array<(typeof members)[number] & { isDemo: boolean }>>();
   for (const m of members) {
     const list = membersByProject.get(m.projectId) ?? [];
-    list.push(m);
+    const cm = m.memberId ? cmMap.get(m.memberId) : undefined;
+    list.push({ ...m, isDemo: cm?.isDemo ?? false });
     membersByProject.set(m.projectId, list);
   }
 
   res.json(
-    projects.map((p) => ({
-      ...p,
-      contributors: membersByProject.get(p.id) ?? [],
-    })),
+    projects.map((p) => {
+      const owner = p.memberId ? cmMap.get(p.memberId) : undefined;
+      return {
+        ...p,
+        ownerName: owner?.name ?? p.teamMembers[0] ?? p.teamName,
+        ownerIsDemo: owner?.isDemo ?? false,
+        contributors: membersByProject.get(p.id) ?? [],
+      };
+    }),
   );
+});
+
+router.get("/platform/projects/:id", async (req, res): Promise<void> => {
+  const projectId = Number(req.params.id);
+  if (!Number.isFinite(projectId)) {
+    res.status(400).json({ error: "Invalid project id." });
+    return;
+  }
+
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId)).limit(1);
+  if (!project) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+
+  const [contributors, communityMembers, experts] = await Promise.all([
+    db.select().from(projectMembersTable).where(eq(projectMembersTable.projectId, projectId)),
+    db
+      .select({
+        id: communityMembersTable.id,
+        name: communityMembersTable.name,
+        isDemo: communityMembersTable.isDemo,
+      })
+      .from(communityMembersTable),
+    db.select().from(expertsTable),
+  ]);
+
+  const cmMap = new Map(communityMembers.map((m) => [m.id, m]));
+  const owner = project.memberId ? cmMap.get(project.memberId) : undefined;
+  const recommendedMentors = deterministicRecommendExperts(
+    experts,
+    `${project.title} ${project.problemSolved} ${project.category} ${project.techStack.join(" ")} ${project.needs.join(" ")}`,
+    [...project.needs, ...project.techStack],
+    4,
+    project.category,
+  );
+
+  res.json({
+    ...project,
+    ownerName: owner?.name ?? project.teamMembers[0] ?? project.teamName,
+    ownerIsDemo: owner?.isDemo ?? false,
+    contributors: contributors.map((c) => ({
+      ...c,
+      isDemo: c.memberId ? (cmMap.get(c.memberId)?.isDemo ?? false) : false,
+    })),
+    recommendedMentors,
+  });
 });
 
 router.get("/platform/projects/:id/mentors", async (req, res): Promise<void> => {

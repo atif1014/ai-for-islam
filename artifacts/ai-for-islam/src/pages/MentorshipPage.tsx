@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useUser } from '@clerk/react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import {
   CalendarClock,
@@ -26,6 +26,8 @@ import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
 import { EditorialImageCard } from '@/components/EditorialImageCard';
+import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { useToast } from '@/hooks/use-toast';
 
 const TRACKS = [
   'All tracks',
@@ -39,6 +41,8 @@ const TRACKS = [
 
 export function MentorshipPage() {
   const { isSignedIn } = useUser();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const circles = useMentorshipCircles();
   const applications = useMentorshipApplications();
   const apply = useApplyMentorship();
@@ -47,10 +51,30 @@ export function MentorshipPage() {
   const [trackFilter, setTrackFilter] = useState('All tracks');
   const [showApply, setShowApply] = useState(false);
   const [selectedCircle, setSelectedCircle] = useState<MentorshipCircle | null>(null);
+  const [offerTarget, setOfferTarget] = useState<OfferTarget | null>(null);
   const [applicantRole, setApplicantRole] = useState('University Student');
   const [track, setTrack] = useState('AI & ML');
   const [goals, setGoals] = useState('');
   const [freshMatch, setFreshMatch] = useState<MentorshipApplication | null>(null);
+
+  const openCircleJoinRequest = (circle: MentorshipCircle) => {
+    if (!isSignedIn) {
+      toast({
+        title: 'Sign in or try a demo account to offer help',
+        description: 'Sign in to request to join a mentorship circle.',
+      });
+      setLocation('/sign-in#demo');
+      return;
+    }
+    setOfferTarget({
+      targetType: 'circle',
+      targetId: circle.id,
+      title: circle.title,
+      subtitle: `Mentor: ${circle.mentorName} · ${circle.schedule}`,
+      suggestedSkills: circle.skills,
+      actionLabel: 'Request to join circle',
+    });
+  };
 
   const openApplyForCircle = (circle?: MentorshipCircle) => {
     setSelectedCircle(circle ?? null);
@@ -97,7 +121,7 @@ export function MentorshipPage() {
             <Plus size={16} /> Apply for AI mentor match
           </button>
         ) : (
-          <Link href="/sign-in?demo=1" className="button button-primary">
+          <Link href="/sign-in#demo" className="button button-primary">
             <Plus size={16} /> Sign in to apply for mentorship
           </Link>
         )}
@@ -172,15 +196,15 @@ export function MentorshipPage() {
                     <i style={{ width: `${pct}%` }} />
                   </div>
                 </div>
-                {isSignedIn ? (
-                  <button className="card-action" onClick={() => openApplyForCircle(circle)}>
-                    Apply & match with AI <GraduationCap size={15} />
+                <div className="project-actions" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="button button-primary button-compact"
+                    onClick={() => openCircleJoinRequest(circle)}
+                  >
+                    <GraduationCap size={14} /> Request to join
                   </button>
-                ) : (
-                  <Link href="/sign-in?demo=1" className="card-action">
-                    Sign in to join this circle <GraduationCap size={15} />
-                  </Link>
-                )}
+                </div>
               </article>
             );
           })}
@@ -364,6 +388,9 @@ export function MentorshipPage() {
             )}
           </motion.section>
         </div>
+      )}
+      {offerTarget && (
+        <OfferHelpModal target={offerTarget} onClose={() => setOfferTarget(null)} />
       )}
     </div>
   );

@@ -13,6 +13,7 @@ import {
 } from "@workspace/db";
 import type { NeedBrief } from "@workspace/api-zod";
 import { DEMO_EMAIL, clerkClient } from "./community-seed";
+import { isDemoEmail } from "./demo-personas";
 import { logger } from "./logger";
 import { rankExpertsDeterministic } from "./platform-ai";
 
@@ -67,7 +68,7 @@ export async function currentMember(request: Request): Promise<CurrentMember | n
     [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
     email.split("@")[0] ||
     "Community member";
-  const isDemo = email.toLowerCase() === DEMO_EMAIL;
+  const isDemo = isDemoEmail(email);
   const [member] = await db
     .insert(communityMembersTable)
     .values({ clerkId: clerkUserId, email, name, isDemo })

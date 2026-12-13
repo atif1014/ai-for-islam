@@ -26,6 +26,7 @@ export interface PlatformOverview {
   activeProjects: number;
   mentorshipCircles: number;
   mentorshipMatches: number;
+  helpOffersAccepted?: number;
   toolsCount?: number;
   directoryVerified?: number;
   directoryTotal?: number;
@@ -88,6 +89,7 @@ export interface SystemStatus {
     experts: number;
     problems: number;
     projects: number;
+    helpOffersAccepted?: number;
     mentorshipCircles: number;
     directoryVerified: number;
     directoryTotal: number;
@@ -99,10 +101,11 @@ export interface SystemStatus {
 
 const rootApiBase = `${import.meta.env.BASE_URL}api`;
 
-async function rootApiJson<T>(path: string): Promise<T> {
+async function rootApiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${rootApiBase}${path}`, {
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -209,13 +212,18 @@ export interface ProblemAnalysis {
 export interface ProjectContributor {
   id: number;
   projectId: number;
+  memberId?: number | null;
   memberName: string;
   role: 'follower' | 'helper' | 'member';
   note: string;
+  isDemo?: boolean;
 }
 
 export interface ProjectItem {
   id: number;
+  memberId?: number | null;
+  ownerName?: string;
+  ownerIsDemo?: boolean;
   title: string;
   tagline: string;
   problemSolved: string;
@@ -229,6 +237,53 @@ export interface ProjectItem {
   followersCount: number;
   status: string;
   contributors: ProjectContributor[];
+}
+
+export interface ProjectDetailItem extends ProjectItem {
+  recommendedMentors: RecommendedMentor[];
+}
+
+export interface HelpOfferItem {
+  id: number;
+  targetType: 'project' | 'problem' | 'circle';
+  targetId: number;
+  targetTitle: string;
+  targetLink: string;
+  helperMemberId: number;
+  helperName: string;
+  helperIsDemo: boolean;
+  helperProfession: string;
+  ownerMemberId: number;
+  ownerName: string;
+  ownerIsDemo: boolean;
+  message: string;
+  skills: string;
+  hoursPerWeek: number | null;
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface HelpOffersResponse {
+  incoming: HelpOfferItem[];
+  outgoing: HelpOfferItem[];
+  pendingIncomingCount: number;
+}
+
+export interface NotificationRecord {
+  id: number;
+  memberId: number;
+  kind: string;
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  unreadCount: number;
+  notifications: NotificationRecord[];
 }
 
 export interface MentorshipCircle {
@@ -320,6 +375,113 @@ export function useProjects() {
   return useQuery<ProjectItem[]>({
     queryKey: ['platform', 'projects'],
     queryFn: () => apiJson('/projects'),
+  });
+}
+
+export function useProject(projectId: number | null) {
+  return useQuery<ProjectDetailItem>({
+    queryKey: ['platform', 'projects', projectId],
+    enabled: projectId !== null && Number.isFinite(projectId),
+    queryFn: () => apiJson(`/projects/${projectId}`),
+  });
+}
+
+export function useHelpOffers(enabled = true) {
+  return useQuery<HelpOffersResponse>({
+    queryKey: ['collaboration', 'help-offers'],
+    enabled,
+    queryFn: () => rootApiJson('/help-offers'),
+  });
+}
+
+export function useCreateHelpOffer() {
+  const qc = useQueryClient();
+  return useMutation<
+    HelpOfferItem,
+    Error,
+    {
+      targetType: 'project' | 'problem' | 'circle';
+      targetId: number;
+      message: string;
+      skills: string;
+      hoursPerWeek?: number | null;
+    }
+  >({
+    mutationFn: (payload) =>
+      rootApiJson('/help-offers', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'help-offers'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+      qc.invalidateQueries({ queryKey: ['system', 'status'] });
+    },
+  });
+}
+
+export function useUpdateHelpOfferStatus() {
+  const qc = useQueryClient();
+  return useMutation<
+    HelpOfferItem,
+    Error,
+    { id: number; status: 'accepted' | 'declined' | 'withdrawn' }
+  >({
+    mutationFn: ({ id, status }) =>
+      rootApiJson(`/help-offers/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'help-offers'] });
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'problems'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'mentorship'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'overview'] });
+      qc.invalidateQueries({ queryKey: ['system', 'status'] });
+    },
+  });
+}
+
+export function useNotifications(enabled = true) {
+  return useQuery<NotificationsResponse>({
+    queryKey: ['collaboration', 'notifications'],
+    enabled,
+    queryFn: () => rootApiJson('/notifications'),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation<NotificationRecord, Error, number>({
+    mutationFn: (id) =>
+      rootApiJson(`/notifications/${id}/read`, { method: 'PATCH' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+    },
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, void>({
+    mutationFn: () =>
+      rootApiJson('/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collaboration', 'notifications'] });
+    },
+  });
+}
+
+export function useResetDemoData() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; resetAt: string }, Error, void>({
+    mutationFn: () => rootApiJson('/demo/reset', { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries();
+    },
   });
 }
 

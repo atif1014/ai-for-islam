@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
-import { useSignIn } from '@clerk/react/legacy';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { MotionConfig, motion } from 'framer-motion';
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import {
-  ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, Check,
+  ArrowRight, ArrowUpRight, BookOpen, Check,
   Clock3, Compass, FolderKanban, Globe, Globe2, GraduationCap, HandHeart, HeartHandshake,
   Languages, LayoutDashboard, Lightbulb, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle,
-  Plus, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, Wrench, X,
+  Plus, RefreshCw, Scale, Search, Send, Sparkles, UsersRound, WandSparkles, Wrench, X,
   CheckCircle2, CircleAlert, LoaderCircle,
 } from 'lucide-react';
 import {
@@ -26,6 +25,7 @@ import NotFound from '@/pages/not-found';
 import { MissionPage } from '@/pages/MissionPage';
 import { ProblemsPage } from '@/pages/ProblemsPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
+import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
 import { MentorshipPage } from '@/pages/MentorshipPage';
 import { ToolsPage, ToolCard } from '@/pages/ToolsPage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
@@ -33,22 +33,26 @@ import { StatusPage } from '@/pages/StatusPage';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { GirihNetworkHero } from '@/components/GirihNetworkHero';
 import { AnimatedCounter } from '@/components/AnimatedCounter';
 import { ArabicVerseCard, PageTransition, ScrollReveal, editorialEase } from '@/components/MotionPrimitives';
 import { AiBriefSequence, RankedMatchCard } from '@/components/AiMatchingExperience';
 import { ImpactCategoryChart, LiveActivityFeed } from '@/components/ImpactVisuals';
 import { ConnectLinks } from '@/components/ConnectLinks';
 import { EditorialImageCard } from '@/components/EditorialImageCard';
-import { HowItWorksFlow, SkillsByFieldChart } from '@/components/Infographics';
+import { SkillsByFieldChart } from '@/components/Infographics';
+import { NotificationsBell } from '@/components/NotificationsBell';
+import { DemoPersonaPanel } from '@/components/DemoPersonaPanel';
 import { SITE_LINKS } from '@/data/links';
 import { SCRIPTURE } from '@/data/scripture';
+import { useToast } from '@/hooks/use-toast';
 import {
   useAiTools,
-  useMentorshipCircles,
+  useHelpOffers,
   usePlatformOverview,
   useProblems,
   useProjects,
+  useSystemStatus,
+  useUpdateHelpOfferStatus,
 } from '@/lib/platform-api';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 25_000, retry: 1 } } });
@@ -58,27 +62,25 @@ const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 
 const topNavItems = [
   { href: '/', label: 'Home' },
-  { href: '/mission', label: 'Mission' },
-  { href: '/problems', label: 'Problems' },
   { href: '/projects', label: 'Projects' },
+  { href: '/problems', label: 'Problems' },
   { href: '/mentorship', label: 'Mentorship' },
   { href: '/tools', label: 'Tools' },
   { href: '/directory', label: 'Resources' },
-  { href: '/experts', label: 'Experts' },
-  { href: '/impact', label: 'Impact' },
+  { href: '/mission', label: 'Mission' },
 ];
 
 const sidebarNavItems = [
-  { href: '/dashboard', label: 'Impact Dashboard', icon: LayoutDashboard },
-  { href: '/mission', label: 'Mission & Vision', icon: Scale },
-  { href: '/problems', label: 'Problems Board', icon: Lightbulb },
-  { href: '/projects', label: 'Projects Showcase', icon: FolderKanban },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/requests', label: 'Requests', icon: MessageCircle },
+  { href: '/projects', label: 'Projects', icon: FolderKanban },
+  { href: '/problems', label: 'Problems', icon: Lightbulb },
   { href: '/mentorship', label: 'Mentorship', icon: GraduationCap },
   { href: '/tools', label: 'AI Tools', icon: Wrench },
   { href: '/directory', label: 'Resources', icon: Globe2 },
   { href: '/needs', label: 'Skills Sadaqah', icon: HeartHandshake },
   { href: '/experts', label: 'Expert Directory', icon: UsersRound },
-  { href: '/requests', label: 'My Requests', icon: MessageCircle },
+  { href: '/mission', label: 'Mission & Vision', icon: Scale },
   { href: '/roadmap', label: 'Roadmap', icon: Compass },
 ];
 
@@ -124,6 +126,7 @@ function EmptyState({ title, body, action }: { title: string; body: string; acti
 function PublicHeader() {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { isSignedIn } = useUser();
 
   return <header className="public-header wrap">
     <Brand />
@@ -133,15 +136,26 @@ function PublicHeader() {
           key={item.href}
           href={item.href}
           onClick={() => setMenuOpen(false)}
-          className={location === item.href ? 'public-nav-active' : ''}
+          className={location === item.href || (item.href !== '/' && location.startsWith(`${item.href}/`)) ? 'public-nav-active' : ''}
         >
           {item.label}
         </Link>
       ))}
     </nav>
     <div className="public-actions">
-      <Link href="/sign-in" className="text-link">Sign in</Link>
-      <Link href="/sign-up" className="button button-primary">Join <ArrowRight size={15} /></Link>
+      {isSignedIn ? (
+        <>
+          <NotificationsBell enabled={Boolean(isSignedIn)} />
+          <Link href="/dashboard" className="button button-primary">
+            Dashboard <ArrowRight size={15} />
+          </Link>
+        </>
+      ) : (
+        <>
+          <Link href="/sign-in" className="text-link">Sign in</Link>
+          <Link href="/sign-in#demo" className="button button-primary">Try the demo <ArrowRight size={15} /></Link>
+        </>
+      )}
       <button
         type="button"
         className="icon-button public-menu-toggle"
@@ -185,190 +199,228 @@ function PublicFooter() {
 }
 
 function Landing() {
-  const overview = usePlatformOverview();
-  const experts = useListExperts();
-  const needs = useListNeeds();
-  const problems = useProblems();
+  const { isSignedIn } = useUser();
+  const status = useSystemStatus();
   const projects = useProjects();
-  const circles = useMentorshipCircles();
-  const tools = useAiTools({ limit: 8 });
+  const tools = useAiTools({ limit: 4 });
+  const counts = status.data?.counts;
+
+  const valueProps = [
+    {
+      eyebrow: 'For project leads & communities',
+      title: 'Turn real needs into staffed initiatives.',
+      body: 'Post a community problem or AI project, review structured help offers from vetted Muslim professionals, and accept contributors directly onto your team.',
+      cta: 'Explore projects',
+      href: '/projects',
+    },
+    {
+      eyebrow: 'For experts & mentors',
+      title: 'Put your craft to work as sadaqah.',
+      body: 'Offer a few hours a week in engineering, law, medicine, finance, or design—track your offers, join active teams, and mentor emerging builders.',
+      cta: 'Offer your skills',
+      href: '/projects',
+    },
+    {
+      eyebrow: 'For students & youth',
+      title: 'Move from consumers to ethical builders.',
+      body: 'Join structured mentorship circles led by Muslim practitioners, follow real AI projects, and build portfolio-worthy work that serves the Ummah.',
+      cta: 'Explore mentorship',
+      href: '/mentorship',
+    },
+  ];
+
+  const howSteps = [
+    {
+      n: '01',
+      title: 'Post a problem or project',
+      body: 'Masjids, nonprofits, and builder teams describe what they need and what skills would move their milestone forward.',
+    },
+    {
+      n: '02',
+      title: 'Experts offer help',
+      body: 'Professionals and mentors open a project, problem, or circle and send a concrete offer with their skills and weekly availability.',
+    },
+    {
+      n: '03',
+      title: 'The owner accepts',
+      body: 'Project leads review incoming requests in one place and accept or decline with a single click—updating the team list immediately.',
+    },
+    {
+      n: '04',
+      title: 'Build together and track impact',
+      body: 'Helpers receive live notifications, appear on the project team, and community progress is measured transparently in PostgreSQL.',
+    },
+  ];
+
+  const demoVoices = [
+    {
+      name: 'Sara Ahmed',
+      role: 'Project Lead · Mizan & SalamDesk',
+      quote: 'Within minutes of opening our Requests inbox, we reviewed structured offers with clear skills and hours—and added contributors directly to our team.',
+    },
+    {
+      name: 'Zainab Ahmed',
+      role: 'Employment Lawyer · Expert Helper',
+      quote: 'Instead of vague volunteer signups, I can offer two focused hours on a specific legal-aid project and see the moment the team accepts.',
+    },
+    {
+      name: 'Yusuf Ali',
+      role: 'Computer Science Student · Mentee',
+      quote: 'Joining the Applied AI circle and following real Muslim-led builds gave me a clear path from using AI tools to shipping community software.',
+    },
+  ];
 
   return <main className="landing">
-    <div className="atmosphere-grain" aria-hidden="true" />
     <PublicHeader />
 
-    {/* 1. Identity Hero with Justice Ayah */}
-    <section className="hero wrap">
+    {/* (a) Hero */}
+    <section className="hero wrap landing-hero">
       <motion.div
         className="hero-copy"
-        initial={{ opacity: 0, y: 18 }}
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.72, ease: editorialEase }}
+        transition={{ duration: 0.55, ease: editorialEase }}
       >
-        <div className="eyebrow"><span className="eyebrow-dot" /> AI for the Ummah · Knowledge · Skills · Service</div>
-        <h1>Muslims who build with AI.<br /><em>From consumers to builders.</em></h1>
+        <div className="eyebrow">AI for Islam · Knowledge · Skills · Service</div>
+        <h1>Muslims who build with AI.</h1>
         <p className="hero-lede">
-          AI for Islam empowers Muslim youth, scholars, doctors, engineers, lawyers and educators to use
-          AI, knowledge and skills to serve the Ummah — sharing skills, mentoring the next generation,
-          and solving real community problems. Justice and stewardship of the earth guide everything we build.
+          From consumers to builders — share your skills, help real projects, serve the Ummah.
         </p>
         <div className="hero-actions">
-          <Link href="/problems" className="button button-primary button-large">Bring a problem <ArrowRight size={17} /></Link>
-          <a href="#demo-access" className="button button-outline button-large">Try the judge demo</a>
+          {isSignedIn ? (
+            <>
+              <Link href="/dashboard" className="button button-primary button-large">
+                Go to your dashboard <ArrowRight size={17} />
+              </Link>
+              <Link href="/projects" className="button button-outline button-large">
+                Explore projects
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/projects" className="button button-primary button-large">
+                Explore projects <ArrowRight size={17} />
+              </Link>
+              <Link href="/sign-in#demo" className="button button-outline button-large">
+                Try the demo
+              </Link>
+            </>
+          )}
         </div>
-        <div className="hero-trust">
-          <span className="avatar-stack"><i>AR</i><i>TM</i><i>ZH</i><i>+</i></span>
-          <span>Moving from consumers of technology to <b>builders & problem-solvers.</b><br />20+ experts · 12 active problems · 8 Muslim AI projects.</span>
-        </div>
+        <p className="hero-trust">
+          Empowering Muslim youth, scholars, engineers, doctors, lawyers, and educators to build ethical AI tools together.
+        </p>
       </motion.div>
 
-      <GirihNetworkHero />
-    </section>
-
-    {/* Justice Verse Anchor (Qur'an 4:135) */}
-    <section className="wrap verse-band">
-      <ScrollReveal>
-        <ArabicVerseCard
-          arabic={SCRIPTURE.q4_135.arabic}
-          translation={SCRIPTURE.q4_135.translation}
-          source={SCRIPTURE.q4_135.reference}
-        />
-      </ScrollReveal>
-    </section>
-
-    {/* 2. How It Works (5-node animated flow infographic) */}
-    <section className="how-section wrap" id="how-it-works">
-      <ScrollReveal>
-        <div className="section-intro">
-          <span className="eyebrow">How AI for Islam works</span>
-          <h2>Bring a problem.<br /><em>Solve it together.</em></h2>
-          <p>Whether a masjid faces a zoning dispute, a community center needs AI tools, or a youth team needs ML mentorship—our AI structures the path and rallies the right people.</p>
-        </div>
-      </ScrollReveal>
-      <HowItWorksFlow />
-
-      <div className="editorial-photo-grid">
+      <div className="landing-hero-media">
         <EditorialImageCard
-          src="/images/collab-network.jpg"
-          alt="Diverse Muslim professionals—doctors, engineers, lawyers, and educators—collaborating around a glowing cyan AI network table"
-          eyebrow="Ummah Intelligence Network"
-          caption="Engineers, physicians, attorneys, educators, and scholars collaborating in one high-trust AI workspace."
-        />
-        <EditorialImageCard
-          src="/images/ai-girih-network.jpg"
-          alt="Futuristic cyan and electric-blue neural network interwoven with Islamic geometric girih line-work on deep midnight navy"
-          eyebrow="Ethical AI · Sacred Geometry"
-          caption="Modern machine intelligence grounded in timeless Islamic principles of knowledge, service and stewardship (Khilafah), alongside justice (‘Adl)."
+          src="/images/builders-studio.jpg"
+          alt="Muslim engineers, designers, and community leaders collaborating on ethical AI projects in a dark navy studio"
+          eyebrow="Ummah Builders Network"
+          caption="Real teams shipping AI legal-aid tools, masjid newcomer assistants, Quran tutors, and stewardship platforms."
+          aspect="16 / 11"
         />
       </div>
     </section>
 
-    {/* 3. Featured Problems */}
-    <section className="featured-band wrap">
-      <div className="section-header-inline">
-        <div>
-          <span className="eyebrow">Problems Board · Live Challenges</span>
-          <h2>Real problems seeking <em>Muslim solvers.</em></h2>
-        </div>
-        <Link href="/problems" className="text-link">Explore all {overview.data?.problemsTotal ?? 12} problems <ArrowRight size={15} /></Link>
+    {/* (b) Value Proposition: 3 cards */}
+    <section className="featured-band wrap" aria-labelledby="value-prop-heading">
+      <div className="section-intro">
+        <span className="eyebrow">Built for every contributor</span>
+        <h2 id="value-prop-heading">One shared workspace for the Ummah.</h2>
+        <p>Whether you lead a community initiative, bring professional expertise, or are learning to build with AI, every role connects here.</p>
       </div>
       <div className="need-grid">
-        {(problems.data ?? []).slice(0, 3).map(problem => (
-          <article className="need-card" key={problem.id}>
-            <div className="need-card-top">
-              <span className="category-label">{problem.category}</span>
-              <span className={`urgency urgency-${problem.urgency}`}>{problem.urgency}</span>
-            </div>
-            <h2>{problem.title}</h2>
-            <p className="need-org">{problem.organization}</p>
-            <p className="need-description">{problem.summary}</p>
-            <div className="skill-tags">{problem.skillsNeeded.slice(0, 3).map(s => <span key={s}>{s}</span>)}</div>
-            <Link href="/problems" className="card-action">Inspect AI plan & solve <ArrowRight size={14} /></Link>
+        {valueProps.map((card) => (
+          <article className="need-card" key={card.eyebrow}>
+            <span className="category-label">{card.eyebrow}</span>
+            <h3 style={{ marginTop: 8, fontSize: 19 }}>{card.title}</h3>
+            <p className="need-description">{card.body}</p>
+            <Link href={card.href} className="card-action">
+              {card.cta} <ArrowRight size={14} />
+            </Link>
           </article>
         ))}
       </div>
     </section>
 
-    {/* 4. Featured Projects */}
-    <section className="featured-band wrap">
-      <div className="section-header-inline">
-        <div>
-          <span className="eyebrow">Projects Showcase · Builders in Action</span>
-          <h2>Muslim AI & community <em>projects.</em></h2>
-        </div>
-        <Link href="/projects" className="text-link">View all {overview.data?.activeProjects ?? 8} projects <ArrowRight size={15} /></Link>
+    {/* (c) How It Works: 4 steps */}
+    <section className="how-section wrap" id="how-it-works" aria-labelledby="how-heading">
+      <div className="section-intro">
+        <span className="eyebrow">How it works</span>
+        <h2 id="how-heading">From first offer to shipped impact.</h2>
+        <p>A transparent, four-step collaboration loop so offers of help never disappear into a void.</p>
       </div>
-      <div className="need-grid">
-        {(projects.data ?? []).slice(0, 3).map(project => (
-          <article className="need-card" key={project.id}>
-            <div className="need-card-top">
-              <span className="category-label">{project.category}</span>
-              <span className="status-pill status-in_progress">{project.progress}% complete</span>
-            </div>
-            <h2>{project.title}</h2>
-            <p className="need-org">{project.teamName} <span>·</span> {project.followersCount} following</p>
-            <p className="need-description">{project.currentMilestone}</p>
-            <div className="bar-track" style={{ margin: '10px 0 12px' }}><i style={{ width: `${project.progress}%` }} /></div>
-            <div className="needs-tags">{project.needs.slice(0, 3).map(n => <span key={n}>{n}</span>)}</div>
-            <Link href="/projects" className="card-action">Offer help or AI mentors <ArrowRight size={14} /></Link>
+      <div className="how-four-grid">
+        {howSteps.map((step) => (
+          <article className="panel how-four-card" key={step.n}>
+            <span className="how-step-num">{step.n}</span>
+            <h3>{step.title}</h3>
+            <p>{step.body}</p>
           </article>
         ))}
       </div>
     </section>
 
-    {/* 5. Mentorship Preview */}
-    <section className="featured-band wrap">
+    {/* (d) Featured Projects (3 from API, linking to /projects/:id) */}
+    <section className="featured-band wrap" aria-labelledby="featured-projects-heading">
       <div className="section-header-inline">
         <div>
-          <span className="eyebrow">Mentorship Circles · Raising Builders</span>
-          <h2>Learn directly from <em>Muslim leaders.</em></h2>
+          <span className="eyebrow">Featured projects</span>
+          <h2 id="featured-projects-heading">Active Muslim AI initiatives.</h2>
         </div>
-        <Link href="/mentorship" className="text-link">Explore {overview.data?.mentorshipCircles ?? 6} mentorship circles <ArrowRight size={15} /></Link>
+        <Link href="/projects" className="text-link">
+          Explore all {counts?.projects ?? projects.data?.length ?? 9} projects <ArrowRight size={15} />
+        </Link>
       </div>
       <div className="need-grid">
-        {(circles.data ?? []).slice(0, 3).map(circle => (
-          <article className="need-card" key={circle.id}>
-            <div className="need-card-top">
-              <span className="category-label">{circle.track}</span>
-              <span className="status-pill status-matched">{circle.enrolledCount}/{circle.capacity} seats</span>
-            </div>
-            <h2>{circle.title}</h2>
-            <p className="need-org">{circle.mentorName} <span>·</span> {circle.mentorProfession}</p>
-            <p className="need-description">{circle.description}</p>
-            <Link href="/mentorship" className="card-action">Apply with AI mentor matching <ArrowRight size={14} /></Link>
-          </article>
-        ))}
+        {(projects.data ?? []).slice(0, 3).map((project) => {
+          const acceptedHelpers = project.contributors.filter(
+            (c) => c.role === 'helper' || c.role === 'member',
+          );
+          const teamCount = project.teamMembers.length + acceptedHelpers.length;
+          return (
+            <article className="need-card" key={project.id}>
+              <div className="need-card-top">
+                <span className="category-label">{project.category}</span>
+                <span className="status-pill status-in_progress">{project.progress}% complete</span>
+              </div>
+              <h2>
+                <Link href={`/projects/${project.id}`} className="project-title-link">
+                  {project.title}
+                </Link>
+              </h2>
+              <p className="need-org">
+                {project.teamName} <span>·</span> {teamCount} builders · {project.followersCount} following
+              </p>
+              <p className="need-description">{project.currentMilestone}</p>
+              <div className="bar-track" style={{ margin: '10px 0 12px' }}>
+                <i style={{ width: `${project.progress}%` }} />
+              </div>
+              <div className="needs-tags">
+                {project.needs.slice(0, 3).map((n) => <span key={n}>{n}</span>)}
+              </div>
+              <Link href={`/projects/${project.id}`} className="card-action">
+                Open project &amp; offer help <ArrowRight size={14} />
+              </Link>
+            </article>
+          );
+        })}
       </div>
     </section>
 
-    {/* 5.5 Tools Our Builders Use */}
-    <section className="featured-band wrap" id="tools">
-      <div className="section-header-inline">
-        <div>
-          <span className="eyebrow">AI Builder Stack</span>
-          <h2>Tools our builders use.</h2>
-        </div>
-        <Link href="/tools" className="text-link">See all {tools.data?.total ?? 26} tools <ArrowRight size={15} /></Link>
-      </div>
-      <div className="tools-grid tools-grid-home">
-        {(tools.data?.tools ?? []).slice(0, 8).map(tool => (
-          <ToolCard key={tool.id} tool={tool} />
-        ))}
-      </div>
-    </section>
-
-    {/* 6. Impact Counters + Telemetry */}
-    <section className="impact-strip" id="impact">
+    {/* (e) Live Stats Band from /api/status */}
+    <section className="impact-strip" id="impact" aria-labelledby="live-stats-heading">
       <div className="wrap">
         <div className="impact-strip-inner">
           <div>
-            <span className="overline overline-cyan">Live Ummah Impact Dashboard</span>
-            <h2>Service &amp; impact, measured.</h2>
-            <p className="impact-subtitle">Live counts across problems solved, active Muslim AI projects, mentorship matches, AI tools, and HTTPS-verified resources.</p>
+            <span className="overline overline-cyan">Live platform telemetry · /api/status</span>
+            <h2 id="live-stats-heading">Measured directly from PostgreSQL.</h2>
+            <p className="impact-subtitle">Real counts across experts, active projects, accepted help offers, mentorship circles, HTTPS-verified resources, and AI tools.</p>
           </div>
-          <div className="impact-metrics impact-metrics-eight">
-            {overview.isLoading ? (
-              Array.from({ length: 8 }).map((_, i) => (
+          <div className="impact-metrics impact-metrics-six">
+            {status.isLoading ? (
+              Array.from({ length: 6 }).map((_, i) => (
                 <div className="metric" key={i}>
                   <span className="skeleton-line w-20" style={{ height: 34, marginBottom: 8 }} />
                   <span className="skeleton-line w-24" style={{ height: 11 }} />
@@ -376,74 +428,71 @@ function Landing() {
               ))
             ) : (
               <>
-                <Metric value={overview.data?.problemsSolved ?? 0} label="problems solved" />
-                <Metric value={overview.data?.problemsTotal ?? 0} label="problems posted" />
-                <Metric value={overview.data?.activeProjects ?? 0} label="active projects" />
-                <Metric value={overview.data?.mentorshipCircles ?? 0} label="mentorship circles" />
-                <Metric value={overview.data?.expertsJoined ?? 0} label="experts joined" />
-                <Metric value={overview.data?.hoursPledged ?? 0} label="hours pledged" />
-                <Metric value={overview.data?.toolsCount ?? 0} label="AI tools" />
-                <Metric value={overview.data?.directoryVerified ?? 0} label="verified resources" />
+                <Metric value={counts?.experts ?? 0} label="experts" />
+                <Metric value={counts?.projects ?? 0} label="projects" />
+                <Metric value={counts?.helpOffersAccepted ?? 0} label="help offers accepted" />
+                <Metric value={counts?.mentorshipCircles ?? 0} label="mentorship circles" />
+                <Metric value={counts?.directoryVerified ?? 0} label="verified resources" />
+                <Metric value={counts?.tools ?? 0} label="AI tools" />
               </>
             )}
           </div>
         </div>
-
-        <ScrollReveal delay={0.1}>
-          <div className="landing-telemetry-grid">
-            <div className="panel glass-panel">
-              <div className="panel-heading">
-                <div>
-                  <span className="overline">Distribution by discipline</span>
-                  <h3>Active challenges across categories</h3>
-                </div>
-                <span className="live-indicator"><i /> Live DB</span>
-              </div>
-              <ImpactCategoryChart categories={overview.data?.categories ?? []} />
-            </div>
-
-            <div className="panel glass-panel">
-              <div className="panel-heading">
-                <div>
-                  <span className="overline">Recent community pulses</span>
-                  <h3>Live activity feed</h3>
-                </div>
-                <span className="live-indicator"><i /> Real-time</span>
-              </div>
-              <LiveActivityFeed
-                experts={experts.data ?? []}
-                needs={needs.data ?? []}
-                limit={5}
-              />
-            </div>
-          </div>
-        </ScrollReveal>
       </div>
     </section>
 
-    {/* 7. Judge Demo Access */}
-    <section className="demo-band" id="demo-access">
-      <div className="wrap demo-layout">
-        <ScrollReveal>
-          <div>
-            <span className="overline overline-cyan">For BuildGood judges · instant access</span>
-            <h2>Try the live AI platform.</h2>
-            <p>Sign in with the dedicated judge account to post a problem and watch AI break it down, launch or follow projects, apply for AI mentorship matching, and log skills sadaqah hours.</p>
-          </div>
-        </ScrollReveal>
-        <ScrollReveal delay={0.08}>
-          <div className="demo-access">
-            <div className="demo-access-label"><span className="status-dot" /> DEMO ACCOUNT · EVALUATION ONLY</div>
-            <div><small>Email</small><code>judge@aiforislam.com</code></div>
-            <div><small>Password</small><code>RamadanJudge2026!</code></div>
-            <JudgeOneClickButton />
-            <small className="demo-disclaimer">Skips email verification automatically. Shared account for BuildGood judging — please don’t add personal information.</small>
-          </div>
-        </ScrollReveal>
+    {/* (f) Tools Strip */}
+    <section className="featured-band wrap" id="tools" aria-labelledby="tools-strip-heading">
+      <div className="section-header-inline">
+        <div>
+          <span className="eyebrow">AI Builder Stack</span>
+          <h2 id="tools-strip-heading">Tools our builders use.</h2>
+        </div>
+        <Link href="/tools" className="text-link">
+          See all {tools.data?.total ?? 26} tools <ArrowRight size={15} />
+        </Link>
+      </div>
+      <div className="tools-grid tools-grid-home">
+        {(tools.data?.tools ?? []).slice(0, 4).map((tool) => (
+          <ToolCard key={tool.id} tool={tool} />
+        ))}
       </div>
     </section>
 
-    {/* 8. Stewardship Call to Action */}
+    {/* (g) Voices from the demo community */}
+    <section className="featured-band wrap" aria-labelledby="voices-heading">
+      <div className="section-intro">
+        <span className="eyebrow">Proof of concept</span>
+        <h2 id="voices-heading">Voices from the demo community.</h2>
+        <p>Illustrative quotes from the interactive demo personas you can sign into below to test the full offer-and-accept workflow.</p>
+      </div>
+      <div className="need-grid">
+        {demoVoices.map((voice) => (
+          <article className="panel voice-card" key={voice.name}>
+            <span className="demo-illustrative-badge">Illustrative · demo persona</span>
+            <p className="voice-quote">“{voice.quote}”</p>
+            <div className="voice-author">
+              <b>{voice.name}</b>
+              <small>{voice.role}</small>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    {/* (h) Interactive Try the Demo Panel */}
+    <section className="demo-band" id="demo-access" aria-labelledby="try-demo-heading">
+      <div className="wrap">
+        <div className="section-intro" style={{ marginBottom: 28 }}>
+          <span className="overline overline-cyan">Interactive Proof of Concept</span>
+          <h2 id="try-demo-heading">Try the live demo accounts.</h2>
+          <p>Sign in with one click as an Expert Helper, Project Lead, Student, or Judge to test offering help, accepting requests, and live notifications.</p>
+        </div>
+        <DemoPersonaPanel />
+      </div>
+    </section>
+
+    {/* (i) Scripture Anchor (kept lower on page, untouched scripture text) */}
     <section className="roadmap-teaser wrap">
       <ScrollReveal>
         <div className="roadmap-mark">
@@ -453,41 +502,42 @@ function Landing() {
       </ScrollReveal>
       <ScrollReveal delay={0.08}>
         <div>
-          <span className="eyebrow">Every Muslim is a caretaker</span>
+          <span className="eyebrow">Grounded in Islamic values</span>
           <h2>Plant the sapling. <em>Build what endures.</em></h2>
-          <p>Our mission is to empower Muslims to build with AI in service of the Ummah. Read our full Mission &amp; Vision to see the seven Qur’anic and Prophetic principles — including justice and stewardship — that guide AI for Islam.</p>
+          <p>Our mission is to empower Muslims to build with AI in service of the Ummah—guided by knowledge, stewardship, cooperation, excellence, and justice.</p>
           <ArabicVerseCard
             compact
-            arabic={SCRIPTURE.h_adab_479.arabic}
-            translation={SCRIPTURE.h_adab_479.translation}
-            source={SCRIPTURE.h_adab_479.reference}
+            arabic={SCRIPTURE.q4_135.arabic}
+            translation={SCRIPTURE.q4_135.translation}
+            source={SCRIPTURE.q4_135.reference}
           />
-          <div className="hero-actions" style={{ marginTop: 14 }}>
-            <Link href="/mission" className="button button-primary">Read Mission & Vision <ArrowRight size={15} /></Link>
-            <Link href="/sign-up" className="button button-outline">Join as a builder</Link>
+          <div style={{ marginTop: 14 }}>
+            <ArabicVerseCard
+              compact
+              arabic={SCRIPTURE.h_adab_479.arabic}
+              translation={SCRIPTURE.h_adab_479.translation}
+              source={SCRIPTURE.h_adab_479.reference}
+            />
           </div>
         </div>
       </ScrollReveal>
     </section>
 
-    {/* 9. Connect Section */}
-    <section className="connect-band wrap" id="connect">
+    {/* Final CTA Band */}
+    <section className="connect-band wrap" aria-labelledby="final-cta-heading">
       <div className="connect-panel">
         <div>
-          <span className="eyebrow">Connect with AI for Islam</span>
-          <h2>Stay close to the builders.</h2>
-          <p>Explore the main AI for Islam portal, share community challenges, and follow our upcoming channels as the global Muslim AI network grows.</p>
+          <span className="eyebrow">Ready to build?</span>
+          <h2 id="final-cta-heading">Put your skills to work for the Ummah.</h2>
+          <p>Browse active Muslim AI projects or try the interactive demo accounts in under a minute.</p>
         </div>
-        <div className="connect-actions-col">
-          <ConnectLinks />
-          <a
-            href={SITE_LINKS.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="button button-outline"
-          >
-            Back to aiforislam.com <ArrowUpRight size={15} />
-          </a>
+        <div className="hero-actions" style={{ margin: 0 }}>
+          <Link href="/projects" className="button button-primary button-large">
+            Explore projects <ArrowRight size={16} />
+          </Link>
+          <Link href={isSignedIn ? '/dashboard' : '/sign-in#demo'} className="button button-outline button-large">
+            {isSignedIn ? 'Go to your dashboard' : 'Try the demo'}
+          </Link>
         </div>
       </div>
     </section>
@@ -500,20 +550,10 @@ function Metric({ value, label }: { value: number; label: string }) {
   return <div className="metric"><strong><AnimatedCounter value={value} /></strong><span>{label}</span></div>;
 }
 
-function Step({ n, title, text, icon }: { n: string; title: string; text: string; icon: ReactNode }) {
-  return <article className="step"><div className="step-head"><span className="step-icon">{icon}</span><span className="step-number">{n}</span></div><h3>{title}</h3><p>{text}</p></article>;
-}
-
-function HomeRedirect() {
-  const { isSignedIn, isLoaded } = useUser();
-  if (!isLoaded) return <div className="auth-loading"><LoadingBlock label="Checking your session" /></div>;
-  return isSignedIn ? <AppShell><DashboardPage /></AppShell> : <Landing />;
-}
-
 function Protected({ children }: { children: ReactNode }) {
   const { isSignedIn, isLoaded } = useUser();
   if (!isLoaded) return <div className="auth-loading"><LoadingBlock label="Checking your session" /></div>;
-  if (!isSignedIn) return <Redirect to="/sign-in" />;
+  if (!isSignedIn) return <Redirect to="/sign-in#demo" />;
   return <AppShell>{children}</AppShell>;
 }
 
@@ -522,7 +562,6 @@ function PublicOrAuthedPage({ children }: { children: ReactNode }) {
   if (!isLoaded) return <div className="auth-loading"><LoadingBlock label="Loading…" /></div>;
   if (isSignedIn) return <AppShell>{children}</AppShell>;
   return <div className="landing">
-    <div className="atmosphere-grain" aria-hidden="true" />
     <PublicHeader />
     <div className="wrap public-roadmap-wrap"><PageTransition>{children}</PageTransition></div>
     <PublicFooter />
@@ -532,25 +571,101 @@ function PublicOrAuthedPage({ children }: { children: ReactNode }) {
 function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { signOut } = useClerk();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const session = useGetCommunitySession();
+  const offers = useHelpOffers(true);
+  const pendingCount = offers.data?.pendingIncomingCount ?? 0;
   const name = session.data?.name || 'Community member';
+  const isDemo = Boolean(session.data?.isDemo);
+
+  const handleSwitchDemo = async () => {
+    await signOut({ redirectUrl: undefined });
+    setLocation('/sign-in#demo');
+  };
+
   return <div className="app-shell">
-    <div className="atmosphere-grain" aria-hidden="true" />
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="sidebar-top"><Brand light /><button className="icon-button mobile-close" aria-label="Close menu" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
       <div className="sidebar-label">PLATFORM</div>
       <nav className="sidebar-nav" aria-label="Workspace">
-        {sidebarNavItems.map(item => <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={`sidebar-link ${location === item.href || (location === '/impact' && item.href === '/dashboard') ? 'sidebar-active' : ''}`}><item.icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{(location === item.href || (location === '/impact' && item.href === '/dashboard')) && <span className="nav-marker" />}</Link>)}
+        {sidebarNavItems.map(item => {
+          const isActive =
+            location === item.href ||
+            (item.href === '/projects' && location.startsWith('/projects/')) ||
+            (location === '/impact' && item.href === '/dashboard');
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className={`sidebar-link ${isActive ? 'sidebar-active' : ''}`}
+            >
+              <item.icon size={17} strokeWidth={1.8} />
+              <span>{item.label}</span>
+              {item.href === '/requests' && pendingCount > 0 && (
+                <span className="sidebar-count-badge" aria-label={`${pendingCount} pending requests`}>
+                  {pendingCount}
+                </span>
+              )}
+              {isActive && <span className="nav-marker" />}
+            </Link>
+          );
+        })}
       </nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-invite"><div className="invite-ornament">۞</div><b>Bring a problem</b><span>Let AI break it down and match Muslim solvers.</span><Link href="/problems" className="invite-link" onClick={() => setMobileOpen(false)}>Open Problems Board <ArrowRight size={14} /></Link></div>
-        <div className="member-row"><span className="member-avatar">{name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</span><span className="member-info"><b>{name}</b><small>{session.data?.isDemo ? 'Judge demo account' : session.data?.email}</small></span><button className="icon-button signout-button" aria-label="Sign out" title="Sign out" onClick={() => signOut({ redirectUrl: basePath || '/' })}><LogOut size={16} /></button></div>
+        <div className="sidebar-invite">
+          <b>Offer your skills</b>
+          <span>Open any project and send a structured offer to join the team.</span>
+          <Link href="/projects" className="invite-link" onClick={() => setMobileOpen(false)}>
+            Browse Projects <ArrowRight size={14} />
+          </Link>
+        </div>
+        {isDemo && (
+          <button
+            type="button"
+            className="button button-outline button-compact"
+            style={{ width: '100%', marginBottom: 10 }}
+            onClick={handleSwitchDemo}
+          >
+            <RefreshCw size={13} /> Switch demo account
+          </button>
+        )}
+        <div className="member-row">
+          <span className="member-avatar">{name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</span>
+          <span className="member-info">
+            <span className="demo-persona-name-row">
+              <b>{name}</b>
+              {isDemo && <span className="demo-pill">DEMO</span>}
+            </span>
+            <small>{session.data?.email}</small>
+          </span>
+          <button className="icon-button signout-button" aria-label="Sign out" title="Sign out" onClick={() => signOut({ redirectUrl: basePath || '/' })}><LogOut size={16} /></button>
+        </div>
       </div>
     </aside>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
     <div className="app-main">
-      <header className="app-topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button><div className="breadcrumb"><span>AI for Islam</span><ArrowRight size={13} /><b>{sidebarNavItems.find(item => item.href === location)?.label || (location === '/impact' ? 'Impact Dashboard' : 'Dashboard')}</b></div><div className="topbar-right"><span className="ramadan-badge"><span /> Ramadan · 2026</span><span className="topbar-avatar">{name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</span></div></header>
+      <header className="app-topbar">
+        <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
+        <div className="breadcrumb">
+          <Link href="/" className="text-link">AI for Islam</Link>
+          <ArrowRight size={13} />
+          <b>
+            {location.startsWith('/projects/')
+              ? 'Project Detail'
+              : sidebarNavItems.find(item => item.href === location)?.label || (location === '/impact' ? 'Dashboard' : 'Workspace')}
+          </b>
+        </div>
+        <div className="topbar-right">
+          {isDemo && (
+            <button type="button" className="button button-outline button-compact" onClick={handleSwitchDemo}>
+              <RefreshCw size={13} /> Switch demo
+            </button>
+          )}
+          <NotificationsBell enabled />
+          <span className="topbar-avatar" title={name}>{name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</span>
+        </div>
+      </header>
       <PageTransition key={location} className="workspace-content">{children}</PageTransition>
     </div>
   </div>;
@@ -561,11 +676,14 @@ function PageHeading({ eyebrow, title, description, action }: { eyebrow: string;
 }
 
 function DashboardPage() {
+  const { isSignedIn } = useUser();
   const overview = usePlatformOverview();
   const experts = useListExperts();
   const needs = useListNeeds();
   const problems = useProblems();
   const projects = useProjects();
+  const helpOffers = useHelpOffers(Boolean(isSignedIn));
+  const pendingIncoming = helpOffers.data?.pendingIncomingCount ?? 0;
 
   const skillsByField = (() => {
     const counts = new Map<string, number>();
@@ -579,7 +697,18 @@ function DashboardPage() {
   })();
 
   return <div>
-    <PageHeading eyebrow="Public Impact Dashboard" title="Service & impact in numbers." description="Real-time metrics across problems solved, active Muslim AI projects, mentorship matches, and Ramadan skills sadaqah." action={<div className="hero-actions" style={{ margin: 0 }}><Link href="/problems" className="button button-primary"><Plus size={16} /> Bring a problem</Link><Link href="/needs" className="button button-outline">Post a skill need</Link></div>} />
+    <PageHeading eyebrow="Impact Dashboard" title="Service & impact in numbers." description="Real-time metrics across problems solved, active Muslim AI projects, help offers accepted, and mentorship circles." action={<div className="hero-actions" style={{ margin: 0 }}><Link href="/projects" className="button button-primary"><FolderKanban size={16} /> Explore projects</Link><Link href="/requests" className="button button-outline">Requests{pendingIncoming > 0 ? ` (${pendingIncoming})` : ''}</Link></div>} />
+
+    {pendingIncoming > 0 && (
+      <div className="panel pending-requests-banner" style={{ marginBottom: 24 }}>
+        <div>
+          <span className="overline overline-cyan">Action needed</span>
+          <h3 style={{ marginTop: 4 }}>You have {pendingIncoming} pending help {pendingIncoming === 1 ? 'offer' : 'offers'} waiting for review</h3>
+          <p style={{ margin: '4px 0 0', color: '#9FB0D0', fontSize: 14 }}>Review helper skills and messages, then accept to add them straight to your project team.</p>
+        </div>
+        <Link href="/requests" className="button button-primary">Review requests <ArrowRight size={15} /></Link>
+      </div>
+    )}
 
     {overview.isLoading ? <LoadingBlock /> : overview.isError ? <QueryError retry={() => overview.refetch()} /> : <div className="stats-grid stats-grid-six">
       <StatCard label="Problems solved" value={overview.data?.problemsSolved ?? 0} note={`${overview.data?.problemsInProgress ?? 0} in progress · ${overview.data?.problemsTotal ?? 0} total`} icon={<Scale />} />
@@ -638,10 +767,10 @@ function DashboardPage() {
         <div className="panel-heading"><div><span className="overline">Projects Showcase</span><h2>Top Muslim AI projects</h2></div><Link href="/projects" className="subtle-link">All projects <ArrowRight size={14} /></Link></div>
         <div className="mini-list">
           {(projects.data ?? []).slice(0, 4).map(proj => (
-            <Link href="/projects" className="mini-row" key={proj.id}>
+            <Link href={`/projects/${proj.id}`} className="mini-row" key={proj.id}>
               <span className="mini-category">{proj.progress}%</span>
               <span className="mini-main"><b>{proj.title}</b><small>{proj.teamName} · Needs: {proj.needs[0]}</small></span>
-              <span className="status-pill status-in_progress">{proj.followersCount} ♥</span>
+              <span className="status-pill status-in_progress">{proj.followersCount} following</span>
               <ArrowUpRight size={15} className="row-arrow" />
             </Link>
           ))}
@@ -803,7 +932,7 @@ function ExpertsPage() {
   const submit = (event: FormEvent) => { event.preventDefault(); const data: ExpertInput = { name, profession, skills: skills.split(',').map(v => v.trim()).filter(Boolean), languages: languages.split(',').map(v => v.trim()).filter(Boolean), location, timezone, availability, pledgedHours: Number(pledgedHours), bio, linkedinUrl: linkedinUrl.trim() || null, websiteUrl: websiteUrl.trim() || null, contactEmail: contactEmail.trim() || null }; save.mutate({ data }, { onSuccess: () => { client.invalidateQueries({ queryKey: getListExpertsQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunitySessionQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunityImpactQueryKey() }); setEditing(false); } }); };
   const experts = (list.data ?? []).filter(expert => `${expert.name} ${expert.profession} ${expert.skills.join(' ')} ${expert.category} ${expert.location}`.toLowerCase().includes(search.toLowerCase()));
   return <div>
-    <PageHeading eyebrow="Knowledge in service" title="Expert Directory" description="Meet the Muslim professionals, scholars, doctors, lawyers, and engineers pledging their time as sadaqah." action={isSignedIn ? <Button variant="primary" onClick={beginEdit}><Plus size={16} />{currentExpert ? 'Edit your profile' : 'Offer your skills'}</Button> : <Link href="/sign-in?demo=1" className="button button-primary"><Plus size={16} /> Sign in to join directory</Link>} />
+    <PageHeading eyebrow="Knowledge in service" title="Expert Directory" description="Meet the Muslim professionals, scholars, doctors, lawyers, and engineers pledging their time as sadaqah." action={isSignedIn ? <Button variant="primary" onClick={beginEdit}><Plus size={16} />{currentExpert ? 'Edit your profile' : 'Offer your skills'}</Button> : <Link href="/sign-in#demo" className="button button-primary"><Plus size={16} /> Sign in to join directory</Link>} />
     <div className="directory-callout"><span className="callout-star">۞</span><div><b>Your expertise is an amanah.</b><span>Create a profile so AI can connect you with community problems, projects, and youth mentees.</span></div>{isSignedIn ? <Button variant="primary" onClick={beginEdit}>{currentExpert ? 'Update profile' : 'Create your profile'} <ArrowRight size={15} /></Button> : <Link href="/sign-up" className="button button-primary">Join as an expert <ArrowRight size={15} /></Link>}</div>
     <div className="toolbar"><label className="search-field"><Search size={17} /><input aria-label="Search experts" placeholder="Search a skill, profession, or place…" value={search} onChange={e => setSearch(e.target.value)} /></label><span className="result-count">{experts.length} {experts.length === 1 ? 'expert' : 'experts'} sharing</span></div>
     {list.isLoading ? <LoadingBlock /> : list.isError ? <QueryError retry={() => list.refetch()} /> : experts.length ? <div className="expert-grid">{experts.map(expert => <article className="expert-card" key={expert.id}><div className="expert-top"><span className="expert-avatar">{expert.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span><span className="expert-category">{expert.category}</span></div><h2>{expert.name}</h2><p className="expert-profession">{expert.profession}</p><p className="expert-bio">{expert.bio}</p><div className="skill-tags">{expert.skills.slice(0, 5).map(skill => <span key={skill}>{skill}</span>)}</div>{(expert.linkedinUrl || expert.websiteUrl || expert.contactEmail) && <div className="expert-social-links">{expert.linkedinUrl && <a href={expert.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label={`${expert.name} on LinkedIn`} className="expert-social-btn"><Linkedin size={12} /> LinkedIn</a>}{expert.websiteUrl && <a href={expert.websiteUrl} target="_blank" rel="noopener noreferrer" aria-label={`${expert.name} website`} className="expert-social-btn"><Globe size={12} /> Website</a>}{expert.contactEmail && <a href={`mailto:${expert.contactEmail}`} aria-label={`Email ${expert.name}`} className="expert-social-btn"><Mail size={12} /> Email</a>}</div>}<div className="expert-meta"><span><MapPin size={14} />{expert.location || 'Location flexible'}</span><span><Languages size={14} />{expert.languages.join(', ')}</span></div><div className="expert-footer"><span><Clock3 size={14} />{expert.pledgedHours} hrs pledged</span><span>{expert.availability || 'Open to connect'}</span></div></article>)}</div> : <EmptyState title="No profiles found" body="Try another search, or be the first to share your expertise." />}
@@ -812,24 +941,231 @@ function ExpertsPage() {
 }
 
 function RequestsPage() {
+  const offersQuery = useHelpOffers(true);
+  const updateOffer = useUpdateHelpOfferStatus();
   const inbox = useGetCommunityInbox();
   const respond = useRespondToMatch();
   const logHours = useLogMatchHours();
   const client = useQueryClient();
-  const [tab, setTab] = useState<'incoming' | 'outgoing'>('incoming');
+  const { toast } = useToast();
+
+  const [tab, setTab] = useState<'incoming' | 'my_offers' | 'matches'>('incoming');
   const [logId, setLogId] = useState<number | null>(null);
   const [hours, setHours] = useState('1');
   const [note, setNote] = useState('');
+
+  const incoming = offersQuery.data?.incoming ?? [];
+  const outgoing = offersQuery.data?.outgoing ?? [];
+  const pendingIncomingCount = offersQuery.data?.pendingIncomingCount ?? 0;
   const matches = inbox.data ?? [];
-  const refresh = () => { client.invalidateQueries({ queryKey: getGetCommunityInboxQueryKey() }); client.invalidateQueries({ queryKey: getGetCommunityImpactQueryKey() }); client.invalidateQueries({ queryKey: getListNeedsQueryKey() }); };
-  const respondTo = (id: number, decision: 'accept' | 'decline') => respond.mutate({ id, data: { decision } }, { onSuccess: refresh });
-  const submitHours = (event: FormEvent) => { event.preventDefault(); if (logId === null) return; logHours.mutate({ id: logId, data: { hours: Number(hours), note } }, { onSuccess: () => { refresh(); setLogId(null); setHours('1'); setNote(''); } }); };
-  const shown = matches.filter(match => tab === 'incoming' ? ['suggested', 'invited', 'accepted', 'in_progress'].includes(match.status) : ['accepted', 'in_progress', 'completed'].includes(match.status));
-  return <div><PageHeading eyebrow="The work of connection" title="Requests & matches" description="Respond to invitations, collaborate, and record your sadaqah hours." />
-    <div className="requests-summary"><div className="request-summary-mark"><HeartHandshake size={22} /></div><div><b>{matches.filter(m => ['suggested', 'invited'].includes(m.status)).length} open invitations</b><span>Thoughtful matches from across the community</span></div><span className="request-summary-count">{matches.length.toString().padStart(2, '0')}</span></div>
-    <div className="tabs" role="tablist" aria-label="Request view"><button role="tab" aria-selected={tab === 'incoming'} className={tab === 'incoming' ? 'tab-active' : ''} onClick={() => setTab('incoming')}>Incoming <span>{matches.filter(m => ['suggested', 'invited'].includes(m.status)).length}</span></button><button role="tab" aria-selected={tab === 'outgoing'} className={tab === 'outgoing' ? 'tab-active' : ''} onClick={() => setTab('outgoing')}>Active & completed</button></div>
-    {inbox.isLoading ? <LoadingBlock /> : inbox.isError ? <QueryError retry={() => inbox.refetch()} /> : shown.length ? <div className="request-list">{shown.map(match => <article className="request-card" key={match.id}><div className="request-person"><span className="match-avatar">{match.expertName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span><div><b>{match.expertName}</b><small>{match.profession} · {match.location || 'Community member'}</small></div></div><div className="request-need"><span className="overline">Matched need</span><b>{match.needTitle}</b><small>{match.estimatedHours} estimated hours · {match.skills.slice(0, 3).join(', ')}</small><p>{match.reason}</p></div><div className="request-status"><span className={`status-pill status-${match.status}`}>{match.status.replace('_', ' ')}</span><span className="match-score">{Math.round(match.score)}% fit</span></div><div className="request-actions">{['suggested', 'invited'].includes(match.status) && tab === 'incoming' ? <><Button variant="outline" onClick={() => respondTo(match.id, 'decline')} disabled={respond.isPending}>Decline</Button><Button variant="primary" onClick={() => respondTo(match.id, 'accept')} disabled={respond.isPending}><Check size={15} /> Accept</Button></> : match.status === 'accepted' || match.status === 'in_progress' ? <Button variant="primary" onClick={() => setLogId(match.id)}><Clock3 size={15} /> Log hours</Button> : <span className="hours-given"><CheckCircle2 size={15} />{match.hoursGiven} hours given</span>}</div></article>)}</div> : <EmptyState title={tab === 'incoming' ? 'Your next connection starts with a need' : 'No active work just yet'} body={tab === 'incoming' ? 'As your profile and community needs find each other, invitations will appear here.' : 'Accept a match and you’ll find your work together here.'} action={<Link href="/needs" className="text-link">Explore community needs <ArrowRight size={15} /></Link>} />}
-    {respond.isError && <div role="alert" className="form-error">We couldn’t update that request. Please try again.</div>}
+
+  const refreshMatches = () => {
+    client.invalidateQueries({ queryKey: getGetCommunityInboxQueryKey() });
+    client.invalidateQueries({ queryKey: getGetCommunityImpactQueryKey() });
+    client.invalidateQueries({ queryKey: getListNeedsQueryKey() });
+  };
+
+  const handleOfferDecision = (
+    id: number,
+    status: 'accepted' | 'declined' | 'withdrawn',
+    targetTitle: string,
+  ) => {
+    updateOffer.mutate(
+      { id, status },
+      {
+        onSuccess: () => {
+          toast({
+            title:
+              status === 'accepted'
+                ? 'Offer accepted'
+                : status === 'declined'
+                  ? 'Offer declined'
+                  : 'Offer withdrawn',
+            description:
+              status === 'accepted'
+                ? `Helper added to ${targetTitle} and notified.`
+                : status === 'declined'
+                  ? `Helper notified about ${targetTitle}.`
+                  : `Your pending offer on ${targetTitle} was withdrawn.`,
+          });
+        },
+        onError: (err) => {
+          toast({ title: 'Could not update offer', description: err.message, variant: 'destructive' });
+        },
+      },
+    );
+  };
+
+  const respondTo = (id: number, decision: 'accept' | 'decline') =>
+    respond.mutate({ id, data: { decision } }, { onSuccess: refreshMatches });
+
+  const submitHours = (event: FormEvent) => {
+    event.preventDefault();
+    if (logId === null) return;
+    logHours.mutate(
+      { id: logId, data: { hours: Number(hours), note } },
+      {
+        onSuccess: () => {
+          refreshMatches();
+          setLogId(null);
+          setHours('1');
+          setNote('');
+          toast({ title: 'Sadaqah hours recorded' });
+        },
+      },
+    );
+  };
+
+  return <div>
+    <PageHeading
+      eyebrow="Collaboration Inbox"
+      title="Requests & offers"
+      description="Accept or decline help offers on your projects and problems, track offers you sent, and manage skill matches."
+      action={<Link href="/projects" className="button button-outline">Browse projects <ArrowRight size={15} /></Link>}
+    />
+
+    <div className="tabs" role="tablist" aria-label="Requests view">
+      <button role="tab" aria-selected={tab === 'incoming'} className={tab === 'incoming' ? 'tab-active' : ''} onClick={() => setTab('incoming')}>
+        Incoming requests <span>{pendingIncomingCount}</span>
+      </button>
+      <button role="tab" aria-selected={tab === 'my_offers'} className={tab === 'my_offers' ? 'tab-active' : ''} onClick={() => setTab('my_offers')}>
+        My offers <span>{outgoing.length}</span>
+      </button>
+      <button role="tab" aria-selected={tab === 'matches'} className={tab === 'matches' ? 'tab-active' : ''} onClick={() => setTab('matches')}>
+        Skill matches <span>{matches.length}</span>
+      </button>
+    </div>
+
+    {tab === 'incoming' && (
+      offersQuery.isLoading ? <LoadingBlock /> : offersQuery.isError ? <QueryError retry={() => offersQuery.refetch()} /> : incoming.length ? (
+        <div className="request-list">
+          {incoming.map((offer) => (
+            <article className="request-card" key={offer.id}>
+              <div className="request-person">
+                <span className="match-avatar">{offer.helperName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span>
+                <div>
+                  <div className="demo-persona-name-row">
+                    <b>{offer.helperName}</b>
+                    {offer.helperIsDemo && <span className="demo-pill">DEMO</span>}
+                  </div>
+                  <small>{offer.helperProfession}{offer.hoursPerWeek ? ` · ${offer.hoursPerWeek} hrs/wk` : ''}</small>
+                </div>
+              </div>
+              <div className="request-need">
+                <span className="overline">{offer.targetType}</span>
+                <Link href={offer.targetLink} className="project-title-link" style={{ fontWeight: 600 }}>
+                  {offer.targetTitle}
+                </Link>
+                {offer.skills && <small style={{ display: 'block', marginTop: 4 }}>Skills: {offer.skills}</small>}
+                <p style={{ marginTop: 6 }}>{offer.message}</p>
+              </div>
+              <div className="request-status">
+                <span className={`status-pill status-${offer.status === 'accepted' ? 'completed' : offer.status === 'pending' ? 'invited' : offer.status}`}>
+                  {offer.status}
+                </span>
+              </div>
+              <div className="request-actions">
+                {offer.status === 'pending' ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={updateOffer.isPending}
+                      onClick={() => handleOfferDecision(offer.id, 'declined', offer.targetTitle)}
+                    >
+                      Decline
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={updateOffer.isPending}
+                      onClick={() => handleOfferDecision(offer.id, 'accepted', offer.targetTitle)}
+                    >
+                      <Check size={15} /> Accept
+                    </Button>
+                  </>
+                ) : (
+                  <Link href={offer.targetLink} className="text-link" style={{ fontSize: 13 }}>
+                    View {offer.targetType} <ArrowRight size={13} />
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="No incoming help offers yet"
+          body="When experts or students offer to help on your projects, problems, or mentorship circles, their requests appear here."
+          action={<Link href="/projects" className="button button-primary">Explore projects <ArrowRight size={15} /></Link>}
+        />
+      )
+    )}
+
+    {tab === 'my_offers' && (
+      offersQuery.isLoading ? <LoadingBlock /> : offersQuery.isError ? <QueryError retry={() => offersQuery.refetch()} /> : outgoing.length ? (
+        <div className="request-list">
+          {outgoing.map((offer) => (
+            <article className="request-card" key={offer.id}>
+              <div className="request-need" style={{ gridColumn: 'span 2' }}>
+                <span className="overline">{offer.targetType} · Owner: {offer.ownerName}</span>
+                <Link href={offer.targetLink} className="project-title-link" style={{ fontWeight: 600 }}>
+                  {offer.targetTitle}
+                </Link>
+                {offer.skills && <small style={{ display: 'block', marginTop: 4 }}>Skills offered: {offer.skills}{offer.hoursPerWeek ? ` · ${offer.hoursPerWeek} hrs/wk` : ''}</small>}
+                <p style={{ marginTop: 6 }}>{offer.message}</p>
+              </div>
+              <div className="request-status">
+                <span className={`status-pill status-${offer.status === 'accepted' ? 'completed' : offer.status === 'pending' ? 'invited' : offer.status}`}>
+                  {offer.status}
+                </span>
+              </div>
+              <div className="request-actions">
+                {offer.status === 'pending' ? (
+                  <Button
+                    variant="outline"
+                    disabled={updateOffer.isPending}
+                    onClick={() => handleOfferDecision(offer.id, 'withdrawn', offer.targetTitle)}
+                  >
+                    Withdraw
+                  </Button>
+                ) : (
+                  <Link href={offer.targetLink} className="text-link" style={{ fontSize: 13 }}>
+                    Open {offer.targetType} <ArrowRight size={13} />
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="You haven’t sent any offers yet"
+          body="Open any project, problem, or mentorship circle and click Offer help to contribute your skills."
+          action={<Link href="/projects" className="button button-primary">Find a project to help <ArrowRight size={15} /></Link>}
+        />
+      )
+    )}
+
+    {tab === 'matches' && (
+      inbox.isLoading ? <LoadingBlock /> : inbox.isError ? <QueryError retry={() => inbox.refetch()} /> : matches.length ? (
+        <div className="request-list">
+          {matches.map(match => (
+            <article className="request-card" key={match.id}>
+              <div className="request-person"><span className="match-avatar">{match.expertName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}</span><div><b>{match.expertName}</b><small>{match.profession} · {match.location || 'Community member'}</small></div></div>
+              <div className="request-need"><span className="overline">Matched need</span><b>{match.needTitle}</b><small>{match.estimatedHours} estimated hours · {match.skills.slice(0, 3).join(', ')}</small><p>{match.reason}</p></div>
+              <div className="request-status"><span className={`status-pill status-${match.status}`}>{match.status.replace('_', ' ')}</span><span className="match-score">{Math.round(match.score)}% fit</span></div>
+              <div className="request-actions">{['suggested', 'invited'].includes(match.status) ? <><Button variant="outline" onClick={() => respondTo(match.id, 'decline')} disabled={respond.isPending}>Decline</Button><Button variant="primary" onClick={() => respondTo(match.id, 'accept')} disabled={respond.isPending}><Check size={15} /> Accept</Button></> : match.status === 'accepted' || match.status === 'in_progress' ? <Button variant="primary" onClick={() => setLogId(match.id)}><Clock3 size={15} /> Log hours</Button> : <span className="hours-given"><CheckCircle2 size={15} />{match.hoursGiven} hours given</span>}</div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="No skill matches yet"
+          body="Post a community need or complete your expert profile to receive AI-ranked skill matches."
+          action={<Link href="/needs" className="text-link">Explore Skills Sadaqah <ArrowRight size={15} /></Link>}
+        />
+      )
+    )}
+
     {logId !== null && <Modal title="Record your sadaqah hours" eyebrow="Every hour counts" onClose={() => setLogId(null)}><form className="form-stack" onSubmit={submitHours}><p className="modal-explainer">Make your contribution visible to the community.</p><label className="form-label">Hours given<input type="number" min="0.25" max="24" step="0.25" required className="field" value={hours} onChange={e => setHours(e.target.value)} /></label><label className="form-label">What did you work on?<textarea minLength={2} maxLength={250} required rows={3} className="field" value={note} onChange={e => setNote(e.target.value)} placeholder="A short note about what moved forward…" /></label>{logHours.isError && <div className="form-error" role="alert">Hours were not recorded. Please try again.</div>}<div className="modal-actions"><Button type="button" variant="quiet" onClick={() => setLogId(null)}>Cancel</Button><Button type="submit" variant="primary" disabled={logHours.isPending}>{logHours.isPending ? <LoaderCircle className="spin" size={16} /> : <Check size={15} />} Record hours</Button></div></form></Modal>}
   </div>;
 }
@@ -856,78 +1192,40 @@ function RoadmapPage() {
   </div>;
 }
 
-function JudgeOneClickButton() {
-  const { isLoaded, signIn, setActive } = useSignIn();
-  const [, setLocation] = useLocation();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleJudgeSignIn = async () => {
-    if (!isLoaded || !signIn || !setActive || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}api/demo/judge-sign-in`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.ticket) {
-        throw new Error(payload?.error || 'Could not issue sign-in ticket');
-      }
-      const res = await signIn.create({ strategy: 'ticket', ticket: payload.ticket });
-      if (res.status === 'complete' && res.createdSessionId) {
-        await setActive({ session: res.createdSessionId });
-        setLocation('/dashboard');
-        return;
-      }
-      throw new Error('Sign-in did not complete');
-    } catch {
-      setError('One-click judge sign-in failed. Please try again or use the email and password below.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-      <button
-        type="button"
-        className="button button-primary"
-        style={{ width: '100%' }}
-        disabled={!isLoaded || loading}
-        onClick={handleJudgeSignIn}
-      >
-        {loading ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
-        {loading ? 'Signing in as judge…' : 'Sign in as judge (one click)'}
-      </button>
-      {error && (
-        <div className="form-error" role="alert" style={{ padding: '8px 12px', borderRadius: 10, fontSize: 12 }}>
-          {error}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SignInPage() {
-  return <div className="auth-page islamic-pattern">
-    <div className="atmosphere-grain" aria-hidden="true" />
+  return <div className="auth-page auth-page-wide">
     <div className="auth-brand"><Brand /><span>Build with AI. Serve the Ummah.</span></div>
-    <div className="demo-access" style={{ width: 'min(440px, 100%)', marginBottom: 16 }}>
-      <div className="demo-access-label"><span className="status-dot" /> FOR BUILDGOOD JUDGES · INSTANT ACCESS</div>
-      <JudgeOneClickButton />
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
-        <small>Email: <code>judge@aiforislam.com</code></small>
-        <small>Password: <code>RamadanJudge2026!</code></small>
+    <section id="demo" className="auth-demo-section">
+      <div style={{ marginBottom: 14 }}>
+        <span className="eyebrow">Try the demo · one-click accounts</span>
+        <h1 style={{ fontSize: 28, marginTop: 6 }}>Explore the live collaboration flow.</h1>
       </div>
+      <DemoPersonaPanel compact />
+    </section>
+    <div className="auth-card">
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        fallbackRedirectUrl={`${basePath}/dashboard`}
+      />
     </div>
-    <div className="auth-card"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>
     <Link href="/" className="auth-back">← Back to AI for Islam</Link>
   </div>;
 }
 function SignUpPage() {
-  return <div className="auth-page islamic-pattern"><div className="atmosphere-grain" aria-hidden="true" /><div className="auth-brand"><Brand /><span>Join a community of Muslim builders.</span></div><div className="auth-card"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div><Link href="/" className="auth-back">← Back to AI for Islam</Link></div>;
+  return <div className="auth-page">
+    <div className="auth-brand"><Brand /><span>Join a community of Muslim builders.</span></div>
+    <div className="auth-card">
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+        fallbackRedirectUrl={`${basePath}/dashboard`}
+      />
+    </div>
+    <Link href="/" className="auth-back">← Back to AI for Islam</Link>
+  </div>;
 }
 
 function ClerkCacheInvalidator() {
@@ -950,11 +1248,12 @@ function ClerkRoutes() {
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to build with AI and serve the Ummah.' } }, signUp: { start: { title: 'Join AI for Islam', subtitle: 'Use your skills and AI to strengthen the Ummah.' } } }} routerPush={to => setLocation(stripBase(to))} routerReplace={to => setLocation(stripBase(to), { replace: true })}>
     <ClerkCacheInvalidator />
     <Switch>
-      <Route path="/" component={HomeRedirect} />
+      <Route path="/" component={Landing} />
       <Route path="/dashboard"><Protected><DashboardPage /></Protected></Route>
       <Route path="/impact"><PublicOrAuthedPage><DashboardPage /></PublicOrAuthedPage></Route>
       <Route path="/mission"><PublicOrAuthedPage><MissionPage /></PublicOrAuthedPage></Route>
       <Route path="/problems"><PublicOrAuthedPage><ProblemsPage /></PublicOrAuthedPage></Route>
+      <Route path="/projects/:id"><PublicOrAuthedPage><ProjectDetailPage /></PublicOrAuthedPage></Route>
       <Route path="/projects"><PublicOrAuthedPage><ProjectsPage /></PublicOrAuthedPage></Route>
       <Route path="/mentorship"><PublicOrAuthedPage><MentorshipPage /></PublicOrAuthedPage></Route>
       <Route path="/tools"><PublicOrAuthedPage><ToolsPage /></PublicOrAuthedPage></Route>

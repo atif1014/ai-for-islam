@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useUser } from '@clerk/react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import {
-  Check,
+  ArrowRight,
   Cpu,
   Heart,
   LoaderCircle,
@@ -28,6 +28,8 @@ import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
 import { ShareRow } from '@/components/ShareRow';
 import { EditorialImageCard } from '@/components/EditorialImageCard';
+import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { useToast } from '@/hooks/use-toast';
 
 const PROJECT_CATEGORIES = [
   'All',
@@ -39,8 +41,20 @@ const PROJECT_CATEGORIES = [
   'Design & Technology',
 ];
 
+function initials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
 export function ProjectsPage() {
   const { isSignedIn } = useUser();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const projects = useProjects();
   const create = useCreateProject();
   const engage = useEngageProject();
@@ -50,7 +64,7 @@ export function ProjectsPage() {
   const [mentorProject, setMentorProject] = useState<ProjectItem | null>(null);
   const mentors = useProjectMentors(mentorProject?.id ?? null);
   const [showCreate, setShowCreate] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [offerTarget, setOfferTarget] = useState<OfferTarget | null>(null);
 
   // Create form state
   const [title, setTitle] = useState('');
@@ -84,7 +98,7 @@ export function ProjectsPage() {
         progress: Number(progress),
       },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
           setShowCreate(false);
           setTitle('');
           setTagline('');
@@ -93,34 +107,46 @@ export function ProjectsPage() {
           setCurrentMilestone('');
           setTechStack('');
           setNeeds('');
+          toast({ title: 'Project published', description: `${created.title} is now live.` });
+          if (created?.id) setLocation(`/projects/${created.id}`);
         },
       },
     );
   };
 
-  const handleEngage = (project: ProjectItem, role: 'follower' | 'helper' | 'member') => {
-    if (!isSignedIn) return;
+  const openOfferHelp = (project: ProjectItem, label: string) => {
+    if (!isSignedIn) {
+      toast({
+        title: 'Sign in or try a demo account to offer help',
+        description: 'Pick Expert Helper, Project Lead, Student, or Judge in one click.',
+      });
+      setLocation('/sign-in#demo');
+      return;
+    }
+    setOfferTarget({
+      targetType: 'project',
+      targetId: project.id,
+      title: project.title,
+      subtitle: `Led by ${project.ownerName ?? project.teamName}`,
+      suggestedSkills: project.needs,
+      actionLabel: label,
+    });
+  };
+
+  const handleFollow = (project: ProjectItem) => {
+    if (!isSignedIn) {
+      toast({
+        title: 'Sign in or try a demo account to offer help',
+        description: 'Sign in to follow projects and get updates.',
+      });
+      setLocation('/sign-in#demo');
+      return;
+    }
     engage.mutate(
-      {
-        id: project.id,
-        role,
-        note:
-          role === 'helper'
-            ? 'Offering skills & advisory support'
-            : role === 'member'
-              ? 'Requesting to join the builder team'
-              : 'Following project milestones',
-      },
+      { id: project.id, role: 'follower', note: 'Following project milestones' },
       {
         onSuccess: () => {
-          setFeedback(
-            role === 'follower'
-              ? `Following ${project.title}`
-              : role === 'helper'
-                ? `Offer of help sent to ${project.teamName}`
-                : `Join request sent to ${project.teamName}`,
-          );
-          setTimeout(() => setFeedback(null), 3500);
+          toast({ title: `Following ${project.title}` });
         },
       },
     );
@@ -136,11 +162,11 @@ export function ProjectsPage() {
     <div className="platform-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Muslim Builders · AI & Community Impact</span>
+          <span className="eyebrow">Muslim Builders · AI &amp; Community Impact</span>
           <h1>Projects Showcase</h1>
           <p>
-            Discover active Muslim AI and community initiatives—see their current milestones, what
-            support they need, and who AI recommends to mentor and train each team.
+            Discover active Muslim AI and community initiatives—open any project to inspect its
+            team, milestones, AI-recommended mentors, and offer your skills.
           </p>
         </div>
         {isSignedIn ? (
@@ -148,7 +174,7 @@ export function ProjectsPage() {
             <Plus size={16} /> Launch a project
           </button>
         ) : (
-          <Link href="/sign-in?demo=1" className="button button-primary">
+          <Link href="/sign-in#demo" className="button button-primary">
             <Plus size={16} /> Sign in to launch a project
           </Link>
         )}
@@ -169,20 +195,12 @@ export function ProjectsPage() {
         aspect="21 / 8"
       />
 
-      {feedback && (
-        <div className="ai-brief-stream" role="status">
-          <div className="ai-brief-stream-top">
-            <Check size={15} /> <b>{feedback}</b>
-          </div>
-        </div>
-      )}
-
       <div className="toolbar">
         <label className="search-field">
           <Search size={17} />
           <input
             aria-label="Search Muslim AI projects"
-            placeholder="Search Quran tutor, zakat, legal aid, masjid energy, ML…"
+            placeholder="Search Quran tutor, zakat, legal aid, masjid chatbot, ML…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -207,112 +225,132 @@ export function ProjectsPage() {
         </div>
       ) : (
         <div className="projects-grid">
-          {filtered.map((project) => (
-            <article className="project-card" key={project.id}>
-              <div className="need-card-top">
-                <span className="category-label">{project.category}</span>
-                <span className="status-pill status-in_progress">
-                  <Heart size={11} /> {project.followersCount} following
-                </span>
-              </div>
-
-              <h2>{project.title}</h2>
-              <p className="project-tagline">{project.tagline}</p>
-
-              <div className="project-block">
-                <span className="overline">Problem it solves</span>
-                <p>{project.problemSolved}</p>
-              </div>
-
-              <div className="project-block">
-                <span className="overline overline-cyan">
-                  <Milestone size={12} /> Working on now
-                </span>
-                <p>{project.currentMilestone}</p>
-              </div>
-
-              <div className="project-progress">
-                <div className="project-progress-head">
-                  <span>Milestone progress</span>
-                  <b>{project.progress}%</b>
+          {filtered.map((project) => {
+            const acceptedHelpers = project.contributors.filter(
+              (c) => c.role === 'helper' || c.role === 'member',
+            );
+            const allNames = [
+              ...project.teamMembers,
+              ...acceptedHelpers
+                .map((h) => h.memberName)
+                .filter((n) => !project.teamMembers.includes(n)),
+            ];
+            return (
+              <article className="project-card" key={project.id}>
+                <div className="need-card-top">
+                  <span className="category-label">{project.category}</span>
+                  <span className="status-pill status-in_progress">
+                    <Heart size={11} /> {project.followersCount} following
+                  </span>
                 </div>
-                <div className="bar-track">
-                  <i style={{ width: `${project.progress}%` }} />
-                </div>
-              </div>
 
-              <div className="project-meta-block">
-                <span className="overline">
-                  <Cpu size={12} /> Tech & AI stack
-                </span>
-                <div className="skill-tags">
-                  {project.techStack.map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="project-meta-block">
-                <span className="overline overline-cyan">Needs from the Ummah</span>
-                <div className="needs-tags">
-                  {project.needs.map((need) => (
-                    <span key={need}>{need}</span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="project-team-line">
-                <UsersRound size={14} />
-                <span>
-                  <b>{project.teamName}</b> · {project.teamMembers.join(', ')}
-                </span>
-              </div>
-
-              <div className="project-actions">
-                <button
-                  type="button"
-                  className="button button-primary button-compact"
-                  onClick={() => setMentorProject(project)}
-                >
-                  <Sparkles size={14} /> AI Mentors
-                </button>
-                {isSignedIn ? (
-                  <>
-                    <button
-                      type="button"
-                      className="button button-outline button-compact"
-                      disabled={engage.isPending}
-                      onClick={() => handleEngage(project, 'follower')}
-                    >
-                      <Heart size={13} /> Follow
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-outline button-compact"
-                      disabled={engage.isPending}
-                      onClick={() => handleEngage(project, 'helper')}
-                    >
-                      Offer help
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-quiet button-compact"
-                      disabled={engage.isPending}
-                      onClick={() => handleEngage(project, 'member')}
-                    >
-                      <UserPlus size={13} /> Join
-                    </button>
-                  </>
-                ) : (
-                  <Link href="/sign-in?demo=1" className="button button-outline button-compact">
-                    Sign in to join / follow
+                <h2>
+                  <Link href={`/projects/${project.id}`} className="project-title-link">
+                    {project.title}
                   </Link>
-                )}
-              </div>
-              <ShareRow title={project.title} />
-            </article>
-          ))}
+                </h2>
+                <p className="project-tagline">{project.tagline}</p>
+
+                <div className="project-block">
+                  <span className="overline">Problem it solves</span>
+                  <p>{project.problemSolved}</p>
+                </div>
+
+                <div className="project-block">
+                  <span className="overline overline-cyan">
+                    <Milestone size={12} /> Working on now
+                  </span>
+                  <p>{project.currentMilestone}</p>
+                </div>
+
+                <div className="project-progress">
+                  <div className="project-progress-head">
+                    <span>Milestone progress</span>
+                    <b>{project.progress}%</b>
+                  </div>
+                  <div className="bar-track">
+                    <i style={{ width: `${project.progress}%` }} />
+                  </div>
+                </div>
+
+                <div className="project-meta-block">
+                  <span className="overline">
+                    <Cpu size={12} /> Tech &amp; AI stack
+                  </span>
+                  <div className="skill-tags">
+                    {project.techStack.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="project-meta-block">
+                  <span className="overline overline-cyan">Needs from the Ummah</span>
+                  <div className="needs-tags">
+                    {project.needs.map((need) => (
+                      <span key={need}>{need}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="project-team-line">
+                  <div className="mini-avatar-row" aria-hidden="true">
+                    {allNames.slice(0, 4).map((name) => (
+                      <span className="mini-avatar" key={name} title={name}>
+                        {initials(name)}
+                      </span>
+                    ))}
+                  </div>
+                  <span>
+                    <UsersRound size={13} style={{ display: 'inline', marginRight: 5 }} />
+                    <b>{project.teamName}</b> · {allNames.length} contributors ({allNames.slice(0, 3).join(', ')}
+                    {allNames.length > 3 ? ` +${allNames.length - 3}` : ''})
+                  </span>
+                </div>
+
+                <div className="project-actions">
+                  <button
+                    type="button"
+                    className="button button-primary button-compact"
+                    onClick={() => openOfferHelp(project, 'Send offer of help')}
+                  >
+                    <UserPlus size={14} /> Offer help
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-outline button-compact"
+                    onClick={() => openOfferHelp(project, 'Request to join team')}
+                  >
+                    Join team
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-outline button-compact"
+                    disabled={engage.isPending}
+                    onClick={() => handleFollow(project)}
+                  >
+                    <Heart size={13} /> Follow
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-quiet button-compact"
+                    onClick={() => setMentorProject(project)}
+                  >
+                    <Sparkles size={13} /> AI Mentors
+                  </button>
+                  <Link href={`/projects/${project.id}`} className="text-link" style={{ marginLeft: 'auto', fontSize: 13 }}>
+                    View details <ArrowRight size={13} />
+                  </Link>
+                </div>
+                <ShareRow title={project.title} />
+              </article>
+            );
+          })}
         </div>
+      )}
+
+      {offerTarget && (
+        <OfferHelpModal target={offerTarget} onClose={() => setOfferTarget(null)} />
       )}
 
       {/* AI Recommended Mentors & Trainers Modal */}
@@ -334,7 +372,7 @@ export function ProjectsPage() {
           >
             <div className="modal-heading">
               <div>
-                <span className="eyebrow">AI Mentor & Trainer Recommendations</span>
+                <span className="eyebrow">AI Mentor &amp; Trainer Recommendations</span>
                 <h2>Best mentors for {mentorProject.title}</h2>
               </div>
               <button className="icon-button" aria-label="Close" onClick={() => setMentorProject(null)}>
@@ -360,13 +398,7 @@ export function ProjectsPage() {
               <div className="match-list">
                 {(mentors.data ?? []).map((m) => (
                   <div className="match-card" key={m.expertId}>
-                    <div className="match-avatar">
-                      {m.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join('')}
-                    </div>
+                    <div className="match-avatar">{initials(m.name)}</div>
                     <div className="match-content">
                       <b>{m.name}</b>
                       <small>
@@ -437,7 +469,7 @@ export function ProjectsPage() {
               </label>
               <label className="form-label">
                 Problem it solves
-                <textarea required rows={3} className="field" placeholder="Who does this serve and what injustice or gap does it solve?" value={problemSolved} onChange={(e) => setProblemSolved(e.target.value)} />
+                <textarea required rows={3} className="field" placeholder="Who does this serve and what gap does it solve?" value={problemSolved} onChange={(e) => setProblemSolved(e.target.value)} />
               </label>
               <label className="form-label">
                 Current milestone (what you are working on now)
@@ -445,7 +477,7 @@ export function ProjectsPage() {
               </label>
               <div className="form-grid">
                 <label className="form-label">
-                  Tech & AI stack (comma-separated)
+                  Tech &amp; AI stack (comma-separated)
                   <input required className="field" placeholder="React, Python, RAG, Postgres" value={techStack} onChange={(e) => setTechStack(e.target.value)} />
                 </label>
                 <label className="form-label">

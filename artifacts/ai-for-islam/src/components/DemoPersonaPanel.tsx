@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import { useClerk, useUser } from '@clerk/react';
+import { useSignIn } from '@clerk/react/legacy';
+import { useLocation } from 'wouter';
+import {
+  FolderKanban,
+  GraduationCap,
+  LoaderCircle,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import { useResetDemoData } from '@/lib/platform-api';
+import { useToast } from '@/hooks/use-toast';
+
+type PersonaKey = 'lead' | 'expert' | 'student' | 'judge';
+
+interface PersonaCard {
+  key: PersonaKey;
+  buttonLabel: string;
+  name: string;
+  role: string;
+  email: string;
+  whatToTry: string;
+  icon: typeof FolderKanban;
+  primary?: boolean;
+}
+
+const PERSONAS: PersonaCard[] = [
+  {
+    key: 'lead',
+    buttonLabel: 'Sign in as Project Lead',
+    name: 'Sara Ahmed',
+    role: 'Project Lead',
+    email: 'lead.demo@aiforislam.com',
+    whatToTry: 'Open Requests to review 3 pending help offers on your AI legal-aid & masjid chatbot projects and accept a helper.',
+    icon: FolderKanban,
+  },
+  {
+    key: 'expert',
+    buttonLabel: 'Sign in as Expert Helper',
+    name: 'Zainab Ahmed',
+    role: 'Employment lawyer',
+    email: 'expert.demo@aiforislam.com',
+    whatToTry: 'Open a project, click Offer help to send a message, then check Notifications once accepted.',
+    icon: UserCheck,
+  },
+  {
+    key: 'student',
+    buttonLabel: 'Sign in as Student',
+    name: 'Yusuf Ali',
+    role: 'CS Student',
+    email: 'student.demo@aiforislam.com',
+    whatToTry: 'See your accepted AI mentorship circle, followed projects, and request to join another cohort.',
+    icon: GraduationCap,
+  },
+  {
+    key: 'judge',
+    buttonLabel: 'Sign in as judge (one click)',
+    name: 'Amina Rahman',
+    role: 'Evaluation account',
+    email: 'judge@aiforislam.com',
+    whatToTry: 'Full evaluation access to inspect projects, problems, ranking, mentorship, and requests.',
+    icon: ShieldCheck,
+    primary: true,
+  },
+];
+
+export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
+  const { isLoaded, signIn, setActive } = useSignIn();
+  const { isSignedIn } = useUser();
+  const { signOut } = useClerk();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const resetMutation = useResetDemoData();
+
+  const [loadingKey, setLoadingKey] = useState<PersonaKey | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const handlePersonaSignIn = async (key: PersonaKey) => {
+    if (!isLoaded || !signIn || !setActive || loadingKey) return;
+    setLoadingKey(key);
+    setError(null);
+    try {
+      if (isSignedIn) {
+        await signOut({ redirectUrl: undefined });
+      }
+      const endpoint =
+        key === 'judge'
+          ? `${import.meta.env.BASE_URL}api/demo/judge-sign-in`
+          : `${import.meta.env.BASE_URL}api/demo/sign-in?persona=${encodeURIComponent(key)}`;
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.ticket) {
+        throw new Error(payload?.error || 'Could not issue sign-in ticket');
+      }
+      const res = await signIn.create({ strategy: 'ticket', ticket: payload.ticket });
+      if (res.status === 'complete' && res.createdSessionId) {
+        await setActive({ session: res.createdSessionId });
+        toast({
+          title: `Signed in as ${payload.name ?? key}`,
+          description: 'You are now in the live demo workspace.',
+        });
+        setLocation('/dashboard');
+        return;
+      }
+      throw new Error('Sign-in did not complete');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'One-click demo sign-in failed. Please try again.',
+      );
+    } finally {
+      setLoadingKey(null);
+    }
+  };
+
+  const handleReset = () => {
+    resetMutation.mutate(undefined, {
+      onSuccess: () => {
+        setConfirmReset(false);
+        toast({
+          title: 'Demo data reset',
+          description: 'All demo offers, team rows, and notifications have been restored.',
+        });
+      },
+      onError: (err) => {
+        toast({
+          title: 'Reset failed',
+          description: err.message,
+          variant: 'destructive',
+        });
+      },
+    });
+  };
+
+  return (
+    <div className={`demo-persona-panel ${compact ? 'demo-persona-panel-compact' : ''}`}>
+      <div className="demo-walkthrough-box">
+        <span className="overline overline-cyan">Guided proof-of-concept walkthrough</span>
+        <ol className="demo-walkthrough-steps">
+          <li>
+            <b>Sign in as Expert Helper</b> → open a project → click <b>Offer help</b> and send a message.
+          </li>
+          <li>
+            <b>Switch to Project Lead</b> → open <b>Requests</b> → click <b>Accept</b>.
+          </li>
+          <li>
+            <b>Open the project</b> → the helper now appears in the team; switch back to <b>Expert</b> to see the notification.
+          </li>
+        </ol>
+      </div>
+
+      <div className="demo-persona-grid">
+        {PERSONAS.map((persona) => {
+          const Icon = persona.icon;
+          const isBusy = loadingKey === persona.key;
+          return (
+            <div className="demo-persona-card" key={persona.key}>
+              <div className="demo-persona-head">
+                <span className="demo-persona-icon">
+                  <Icon size={17} />
+                </span>
+                <div>
+                  <div className="demo-persona-name-row">
+                    <b>{persona.name}</b>
+                    <span className="demo-pill">DEMO</span>
+                  </div>
+                  <small>{persona.role} · <code>{persona.email}</code></small>
+                </div>
+              </div>
+              <p className="demo-persona-try">{persona.whatToTry}</p>
+              <button
+                type="button"
+                className={`button ${persona.primary ? 'button-primary' : 'button-outline'} demo-persona-btn`}
+                disabled={!isLoaded || loadingKey !== null}
+                onClick={() => handlePersonaSignIn(persona.key)}
+              >
+                {isBusy ? (
+                  <LoaderCircle className="spin" size={15} />
+                ) : (
+                  <Sparkles size={15} />
+                )}
+                {isBusy ? 'Signing in…' : persona.buttonLabel}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {error && (
+        <div className="form-error" role="alert" style={{ marginTop: 12 }}>
+          {error}
+        </div>
+      )}
+
+      <div className="demo-reset-row">
+        <small>Shared evaluation accounts — please do not enter personal information.</small>
+        {confirmReset ? (
+          <div className="demo-reset-confirm">
+            <span>Restore starting demo state?</span>
+            <button
+              type="button"
+              className="button button-primary button-compact"
+              disabled={resetMutation.isPending}
+              onClick={handleReset}
+            >
+              {resetMutation.isPending ? <LoaderCircle className="spin" size={13} /> : 'Confirm reset'}
+            </button>
+            <button
+              type="button"
+              className="button button-quiet button-compact"
+              onClick={() => setConfirmReset(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="text-link demo-reset-link"
+            onClick={() => setConfirmReset(true)}
+          >
+            <RotateCcw size={13} /> Reset demo data
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

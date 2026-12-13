@@ -172,6 +172,10 @@ export function StatusPage() {
             <strong>{counts?.projects ?? '—'}</strong>
           </div>
           <div className="status-metric-item">
+            <span>Help offers accepted</span>
+            <strong>{counts?.helpOffersAccepted ?? '—'}</strong>
+          </div>
+          <div className="status-metric-item">
             <span>Mentorship circles</span>
             <strong>{counts?.mentorshipCircles ?? '—'}</strong>
           </div>

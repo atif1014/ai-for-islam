@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useUser } from '@clerk/react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -30,6 +30,8 @@ import { SCRIPTURE } from '@/data/scripture';
 import { ArabicVerseCard, editorialEase } from '@/components/MotionPrimitives';
 import { MatchScoreRing, TypewriterText } from '@/components/AiMatchingExperience';
 import { ShareRow } from '@/components/ShareRow';
+import { OfferHelpModal, type OfferTarget } from '@/components/OfferHelpModal';
+import { useToast } from '@/hooks/use-toast';
 
 const CATEGORIES = [
   'All',
@@ -46,6 +48,8 @@ const CATEGORIES = [
 
 export function ProblemsPage() {
   const { isSignedIn } = useUser();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const problems = useProblems();
   const analyze = useAnalyzeProblem();
   const create = useCreateProblem();
@@ -56,8 +60,27 @@ export function ProblemsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'in_progress' | 'solved'>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<ProblemItem | null>(null);
-  const [solverNote, setSolverNote] = useState('');
+  const [offerTarget, setOfferTarget] = useState<OfferTarget | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+
+  const openProblemOffer = (problem: ProblemItem) => {
+    if (!isSignedIn) {
+      toast({
+        title: 'Sign in or try a demo account to offer help',
+        description: 'Pick Expert Helper, Project Lead, Student, or Judge in one click.',
+      });
+      setLocation('/sign-in#demo');
+      return;
+    }
+    setOfferTarget({
+      targetType: 'problem',
+      targetId: problem.id,
+      title: problem.title,
+      subtitle: `${problem.organization} · ${problem.category}`,
+      suggestedSkills: problem.skillsNeeded,
+      actionLabel: 'Send offer to help solve',
+    });
+  };
 
   // Create form state
   const [organization, setOrganization] = useState('');
@@ -154,7 +177,7 @@ export function ProblemsPage() {
             <Plus size={16} /> Bring a problem
           </button>
         ) : (
-          <Link href="/sign-in?demo=1" className="button button-primary">
+          <Link href="/sign-in#demo" className="button button-primary">
             <Plus size={16} /> Sign in to post a problem
           </Link>
         )}
@@ -234,9 +257,22 @@ export function ProblemsPage() {
                   {problem.status.replace('_', ' ')}
                 </span>
               </div>
-              <button className="card-action" onClick={() => setSelected(problem)}>
-                Inspect AI plan & take on <ArrowRight size={15} />
-              </button>
+              <div className="project-actions" style={{ marginTop: 10 }}>
+                <button
+                  type="button"
+                  className="button button-primary button-compact"
+                  onClick={() => openProblemOffer(problem)}
+                >
+                  I can help solve this
+                </button>
+                <button
+                  type="button"
+                  className="button button-outline button-compact"
+                  onClick={() => setSelected(problem)}
+                >
+                  Inspect AI plan <ArrowRight size={14} />
+                </button>
+              </div>
               <ShareRow title={problem.title} />
             </article>
           ))}
@@ -372,38 +408,23 @@ export function ProblemsPage() {
                   <p className="muted-copy">No one has claimed this problem yet—be the first solver.</p>
                 )}
 
-                {isSignedIn ? (
-                  <div className="take-on-form">
-                    <input
-                      className="field"
-                      placeholder="How can you help move step 1 forward? (optional)"
-                      value={solverNote}
-                      onChange={(e) => setSolverNote(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      disabled={takeOn.isPending}
-                      onClick={() =>
-                        takeOn.mutate(
-                          { id: liveSelected.id, note: solverNote },
-                          { onSuccess: () => setSolverNote('') },
-                        )
-                      }
-                    >
-                      {takeOn.isPending ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}
-                      Take on this problem
-                    </button>
-                  </div>
-                ) : (
-                  <Link href="/sign-in?demo=1" className="button button-primary">
-                    Sign in to take on this problem <ArrowRight size={15} />
-                  </Link>
-                )}
+                <div className="take-on-form">
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => openProblemOffer(liveSelected)}
+                  >
+                    <Check size={15} /> I can help solve this
+                  </button>
+                </div>
               </div>
             </div>
           </motion.section>
         </div>
+      )}
+
+      {offerTarget && (
+        <OfferHelpModal target={offerTarget} onClose={() => setOfferTarget(null)} />
       )}
 
       {/* Bring a Problem Modal */}

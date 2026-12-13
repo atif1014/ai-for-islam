@@ -6,6 +6,7 @@ import {
   db,
   directoryLinksTable,
   expertsTable,
+  helpOffersTable,
   mentorshipCirclesTable,
   problemsTable,
   projectsTable,
@@ -50,6 +51,7 @@ router.get("/status", async (_req, res): Promise<void> => {
       [circlesCount],
       [toolsCount],
       [dirCounts],
+      [acceptedOffersRow],
     ] = await Promise.all([
       db.select({ count: sql<number>`COUNT(*)::int` }).from(expertsTable),
       db.select({ count: sql<number>`COUNT(*)::int` }).from(problemsTable),
@@ -63,6 +65,11 @@ router.get("/status", async (_req, res): Promise<void> => {
           lastVerified: sql<string | null>`MAX(${directoryLinksTable.verifiedAt})`,
         })
         .from(directoryLinksTable),
+      db
+        .select({
+          accepted: sql<number>`COUNT(*) FILTER (WHERE ${helpOffersTable.status} = 'accepted')::int`,
+        })
+        .from(helpOffersTable),
     ]);
 
     res.json({
@@ -76,6 +83,7 @@ router.get("/status", async (_req, res): Promise<void> => {
         experts: expertsCount?.count ?? 0,
         problems: problemsCount?.count ?? 0,
         projects: projectsCount?.count ?? 0,
+        helpOffersAccepted: acceptedOffersRow?.accepted ?? 0,
         mentorshipCircles: circlesCount?.count ?? 0,
         directoryVerified: dirCounts?.verified ?? 0,
         directoryTotal: dirCounts?.total ?? 0,
