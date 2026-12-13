@@ -93,6 +93,7 @@ router.get("/platform/problems", async (_req, res): Promise<void> => {
         `${p.title} ${p.category} ${p.description}`,
         p.skillsNeeded,
         3,
+        p.category,
       ),
     })),
   );
@@ -158,6 +159,7 @@ router.post("/platform/problems", async (req, res): Promise<void> => {
       `${created.title} ${created.category} ${created.description}`,
       created.skillsNeeded,
       3,
+      created.category,
     ),
   });
 });
@@ -257,6 +259,7 @@ router.get("/platform/projects/:id/mentors", async (req, res): Promise<void> => 
     `${project.title} ${project.problemSolved} ${project.category} ${project.techStack.join(" ")} ${project.needs.join(" ")}`,
     [...project.needs, ...project.techStack],
     4,
+    project.category,
   );
   res.json(mentors);
 });

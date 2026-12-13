@@ -14,6 +14,7 @@ import {
 import type { NeedBrief } from "@workspace/api-zod";
 import { DEMO_EMAIL, clerkClient } from "./community-seed";
 import { logger } from "./logger";
+import { rankExpertsDeterministic } from "./platform-ai";
 
 const categories = [
   "Design & Technology",
@@ -198,23 +199,6 @@ export async function structureCommunityNeed(description: string): Promise<NeedB
   }
 }
 
-function deterministicScore(need: CurrentNeed, expert: CurrentExpert): number {
-  const required = need.skillsRequired.map((skill) => skill.toLowerCase());
-  const expertSkills = expert.skills.map((skill) => skill.toLowerCase());
-  const exactMatches = required.filter((skill) =>
-    expertSkills.some((candidate) =>
-      candidate === skill || candidate.includes(skill) || skill.includes(candidate),
-    ),
-  ).length;
-  const skillScore = required.length === 0 ? 25 : Math.round((exactMatches / required.length) * 58);
-  const categoryScore = expert.category === need.category ? 22 : 0;
-  const languageScore = expert.languages.some((language) =>
-    need.description.toLowerCase().includes(language.toLowerCase()),
-  ) ? 6 : 3;
-  const availabilityScore = /flexible|evening|weekend|anytime/i.test(expert.availability) ? 8 : 4;
-  return Math.min(99, Math.max(24, skillScore + categoryScore + languageScore + availabilityScore));
-}
-
 async function aiReasons(
   need: CurrentNeed,
   experts: CurrentExpert[],
@@ -275,34 +259,31 @@ async function aiReasons(
   }
 }
 
-function fallbackReason(need: CurrentNeed, expert: CurrentExpert): string {
-  const shared = need.skillsRequired.filter((skill) =>
-    expert.skills.some((candidate) =>
-      candidate.toLowerCase().includes(skill.toLowerCase()) ||
-      skill.toLowerCase().includes(candidate.toLowerCase()),
-    ),
-  );
-  if (shared.length > 0) {
-    return `${expert.name.split(" ")[0]}'s ${shared.slice(0, 2).join(" and ").toLowerCase()} experience fits this request.`;
-  }
-  if (expert.category === need.category) {
-    return `${expert.name.split(" ")[0]} works in ${need.category.toLowerCase()} and has time pledged this Ramadan.`;
-  }
-  return `${expert.name.split(" ")[0]}'s ${expert.profession.toLowerCase()} experience could help move this need forward.`;
-}
-
 export async function rankedMatches(need: CurrentNeed) {
   const experts = await db.select().from(expertsTable).orderBy(desc(expertsTable.pledgedHours));
-  const scores = experts.map((expert) => deterministicScore(need, expert));
-  const aiRanking = await aiReasons(need, experts, scores);
-  const ranked = experts.map((expert, index) => {
-    const ai = aiRanking.get(expert.id);
-    return {
-      expert,
-      score: ai?.score ?? scores[index],
-      reason: ai?.reason ?? fallbackReason(need, expert),
-    };
-  }).sort((a, b) => b.score - a.score).slice(0, 8);
+  const deterministic = rankExpertsDeterministic(
+    experts,
+    `${need.title} ${need.category} ${need.description}`,
+    need.skillsRequired,
+    need.category,
+  );
+  const detExperts = deterministic.map((d) => d.expert);
+  const detScores = deterministic.map((d) => d.score);
+  const aiRanking = await aiReasons(need, detExperts, detScores);
+  const ranked = deterministic
+    .map((det) => {
+      const ai = aiRanking.get(det.expert.id);
+      const blendedScore = ai
+        ? Math.min(98, Math.max(35, Math.round(0.65 * det.score + 0.35 * ai.score)))
+        : det.score;
+      return {
+        expert: det.expert,
+        score: blendedScore,
+        reason: ai?.reason ?? det.reason,
+      };
+    })
+    .sort((a, b) => b.score - a.score || b.expert.pledgedHours - a.expert.pledgedHours)
+    .slice(0, 8);
 
   for (const candidate of ranked) {
     await db.insert(matchesTable).values({
@@ -342,7 +323,7 @@ export async function rankedMatches(need: CurrentNeed) {
       hoursGiven: match.hoursGiven,
       isDemoExpert: expert.isDemo,
     }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || b.pledgedHours - a.pledgedHours);
 }
 
 export async function memberInbox(memberId: number) {

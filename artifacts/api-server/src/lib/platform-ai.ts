@@ -45,23 +45,405 @@ export const PROBLEM_CATEGORIES = [
   "Youth & Community",
 ];
 
-function scoreExpertAgainstText(expert: Expert, text: string, targetSkills: string[]): number {
-  const hay = text.toLowerCase();
-  let score = 62;
-  const matchedSkills: string[] = [];
+export type ProfessionFamily =
+  | "legal"
+  | "mental_health"
+  | "medical"
+  | "education"
+  | "finance"
+  | "engineering_tech"
+  | "media"
+  | "planning_environment";
 
-  for (const s of expert.skills) {
-    const sl = s.toLowerCase();
-    if (hay.includes(sl) || targetSkills.some((t) => sl.includes(t.toLowerCase()) || t.toLowerCase().includes(sl))) {
-      score += 9;
-      matchedSkills.push(s);
+export const PROFESSION_FAMILIES: Record<ProfessionFamily, string[]> = {
+  legal: ["lawyer", "attorney", "paralegal", "legal", "advocate", "counsel", "immigration"],
+  mental_health: [
+    "psychologist",
+    "psychiatrist",
+    "therapist",
+    "counsellor",
+    "counselor",
+    "social worker",
+    "clinical",
+  ],
+  medical: ["physician", "doctor", "nurse", "health educator", "medicine"],
+  education: ["teacher", "educator", "tutor", "admissions", "curriculum", "professor"],
+  finance: ["accountant", "finance", "fundraising", "zakat", "bookkeeper"],
+  engineering_tech: [
+    "software",
+    "engineer",
+    "cybersecurity",
+    "data analyst",
+    "developer",
+    "ux",
+    "designer",
+  ],
+  media: ["video producer", "brand", "communications", "journalist", "storyteller"],
+  planning_environment: ["urban planner", "civil engineer", "environmental", "sustainability"],
+};
+
+export const FIELD_KEYWORDS: Record<ProfessionFamily, string[]> = {
+  legal: [
+    "tenant",
+    "tenancy",
+    "landlord",
+    "rent",
+    "lease",
+    "eviction",
+    "housing",
+    "immigration",
+    "discrimination",
+    "rights",
+    "contract",
+    "zoning",
+    "lawyer",
+    "legal",
+    "advocacy",
+    "policy writing",
+  ],
+  mental_health: [
+    "mental health",
+    "anxiety",
+    "depression",
+    "stress",
+    "trauma",
+    "burnout",
+    "grief",
+    "therapy",
+    "counselling",
+    "counseling",
+    "wellbeing",
+    "psychologist",
+    "psychiatrist",
+  ],
+  medical: [
+    "clinic",
+    "doctor",
+    "health",
+    "patient",
+    "medical",
+    "insulin",
+    "hospital",
+    "physician",
+    "medicine",
+    "primary care",
+    "clinical care",
+  ],
+  education: [
+    "school",
+    "student",
+    "tutor",
+    "tutoring",
+    "curriculum",
+    "teacher",
+    "educator",
+    "college",
+    "scholarship",
+    "admissions",
+    "lesson",
+  ],
+  finance: [
+    "zakat",
+    "budget",
+    "budgeting",
+    "grant",
+    "donor",
+    "accounting",
+    "fundraising",
+    "finance",
+    "financial",
+    "bookkeeping",
+    "tax",
+  ],
+  engineering_tech: [
+    "software",
+    "website",
+    "web development",
+    "cybersecurity",
+    "security",
+    "privacy",
+    "automation",
+    "data",
+    "ux",
+    "designer",
+    "donation page",
+    "coding",
+    "python",
+    "ai literacy",
+  ],
+  media: [
+    "media",
+    "press",
+    "video",
+    "story",
+    "storytelling",
+    "misinformation",
+    "brand",
+    "copywriting",
+    "communications",
+    "journalism",
+    "social media",
+    "campaign",
+  ],
+  planning_environment: [
+    "solar",
+    "water",
+    "food waste",
+    "climate",
+    "garden",
+    "zoning",
+    "urban",
+    "environment",
+    "sustainability",
+    "facilities",
+    "facility",
+    "public space",
+  ],
+};
+
+const FAMILY_LABELS: Record<ProfessionFamily, string> = {
+  legal: "legal",
+  mental_health: "mental health",
+  medical: "health & medical",
+  education: "education",
+  finance: "finance & zakat",
+  engineering_tech: "technology & design",
+  media: "media & communications",
+  planning_environment: "planning & environment",
+};
+
+const CATEGORY_TO_FAMILIES: Record<string, ProfessionFamily[]> = {
+  "legal & advocacy": ["legal"],
+  "mental health": ["mental_health"],
+  "health & medicine": ["medical"],
+  education: ["education"],
+  "education & mentorship": ["education"],
+  "finance & zakat": ["finance"],
+  "business & finance": ["finance"],
+  "ai & technology": ["engineering_tech"],
+  "design & technology": ["engineering_tech"],
+  "research & impact": ["engineering_tech"],
+  "media & advocacy": ["media"],
+  "communications & media": ["media"],
+  "environment & stewardship": ["planning_environment"],
+  "engineering & operations": ["planning_environment"],
+};
+
+const CATEGORY_ALIASES: Record<string, string> = {
+  "legal & advocacy": "legal",
+  "mental health": "mental_health",
+  "health & medicine": "medical",
+  education: "education",
+  "education & mentorship": "education",
+  "finance & zakat": "finance",
+  "business & finance": "finance",
+  "ai & technology": "tech",
+  "design & technology": "tech",
+  "media & advocacy": "media",
+  "communications & media": "media",
+  "environment & stewardship": "environment",
+  "engineering & operations": "environment",
+};
+
+function matchesKeyword(haystack: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase();
+  // Avoid matching "counsel" against "counsellor"/"counselling" (mental_health)
+  if (kw === "counsel") {
+    return /\bcounsel\b/i.test(haystack);
+  }
+  // Avoid matching short 2-char keywords like "ux" inside unrelated words
+  if (kw.length <= 3) {
+    return new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(haystack);
+  }
+  return haystack.includes(kw);
+}
+
+export function getExpertProfessionFamilies(profession: string): ProfessionFamily[] {
+  const prof = profession.toLowerCase();
+  const families: ProfessionFamily[] = [];
+  for (const [family, keywords] of Object.entries(PROFESSION_FAMILIES) as Array<
+    [ProfessionFamily, string[]]
+  >) {
+    // Civil engineer belongs to planning_environment, not generic software engineering_tech
+    if (family === "engineering_tech" && prof.includes("civil engineer")) {
+      continue;
+    }
+    if (keywords.some((kw) => matchesKeyword(prof, kw))) {
+      families.push(family);
     }
   }
-  if (hay.includes(expert.category.toLowerCase().split(" ")[0])) score += 8;
-  for (const word of expert.profession.toLowerCase().split(/\W+/)) {
-    if (word.length > 3 && hay.includes(word)) score += 5;
+  return families;
+}
+
+function detectFamiliesInText(text: string): ProfessionFamily[] {
+  const normalized = text.toLowerCase();
+  // Strip "mental health" before checking medical keywords so "health" doesn't falsely trigger medical
+  const withoutMentalHealth = normalized.replace(/mental[- ]health/g, " ");
+  const families: ProfessionFamily[] = [];
+  for (const [family, keywords] of Object.entries(FIELD_KEYWORDS) as Array<
+    [ProfessionFamily, string[]]
+  >) {
+    const targetText = family === "medical" ? withoutMentalHealth : normalized;
+    if (keywords.some((kw) => matchesKeyword(targetText, kw))) {
+      families.push(family);
+    }
   }
-  return Math.min(98, Math.max(66, score));
+  return families;
+}
+
+export function deriveTargetFamilies(
+  problemCategory: string | undefined,
+  skillsNeeded: string[],
+  problemText: string,
+): ProfessionFamily[] {
+  // 1. Explicit problem category takes highest priority when it maps to a profession family
+  if (problemCategory) {
+    const mapped = CATEGORY_TO_FAMILIES[problemCategory.trim().toLowerCase()];
+    if (mapped && mapped.length > 0) {
+      return [...mapped];
+    }
+  }
+
+  // 2. Otherwise derive from skillsNeeded (e.g. for broad categories like Youth & Community)
+  if (skillsNeeded.length > 0) {
+    const fromSkills = detectFamiliesInText(skillsNeeded.join(" "));
+    if (fromSkills.length > 0) {
+      return fromSkills;
+    }
+  }
+
+  // 3. Fallback: derive from problem text
+  return detectFamiliesInText(problemText);
+}
+
+function categoriesMatch(expertCategory: string, problemCategory?: string): boolean {
+  if (!problemCategory) return false;
+  const ec = expertCategory.trim().toLowerCase();
+  const pc = problemCategory.trim().toLowerCase();
+  if (ec === pc) return true;
+  const ea = CATEGORY_ALIASES[ec];
+  const pa = CATEGORY_ALIASES[pc];
+  return Boolean(ea && pa && ea === pa);
+}
+
+export interface ExpertRankResult {
+  expert: Expert;
+  score: number;
+  reason: string;
+  matchedFamilies: ProfessionFamily[];
+  overlappingSkills: string[];
+}
+
+export function rankExpertsDeterministic(
+  experts: Expert[],
+  contextText: string,
+  skillsNeeded: string[],
+  problemCategory?: string,
+): ExpertRankResult[] {
+  const effectiveCategory = problemCategory || inferProblemCategory(contextText);
+  const targetFamilies = deriveTargetFamilies(problemCategory, skillsNeeded, contextText);
+  const targetSet = new Set<ProfessionFamily>(targetFamilies);
+
+  const expertFamiliesMap = new Map<number, ProfessionFamily[]>();
+  let hasTargetedExpertInPool = false;
+
+  for (const expert of experts) {
+    const fams = getExpertProfessionFamilies(expert.profession);
+    expertFamiliesMap.set(expert.id, fams);
+    if (fams.some((f) => targetSet.has(f))) {
+      hasTargetedExpertInPool = true;
+    }
+  }
+
+  const hay = contextText.toLowerCase();
+  const cleanTargetSkills = skillsNeeded.map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+  return experts
+    .map((expert) => {
+      const fams = expertFamiliesMap.get(expert.id) ?? [];
+      const matchedFamilies = fams.filter((f) => targetSet.has(f));
+      const isDirectFamilyMatch = matchedFamilies.length > 0;
+      const isDifferentFamily = fams.length > 0 && !isDirectFamilyMatch;
+
+      let score = 40;
+
+      // +38 for direct profession family match
+      if (isDirectFamilyMatch) {
+        score += 38;
+      }
+
+      // +10 if expert.category matches problem category
+      if (categoriesMatch(expert.category, effectiveCategory)) {
+        score += 10;
+      }
+
+      // +6 per expert skill overlapping skillsNeeded (cap +18, case-insensitive, substring either way)
+      const overlappingSkills = expert.skills.filter((skill) => {
+        const sl = skill.toLowerCase();
+        return cleanTargetSkills.some((needed) => sl.includes(needed) || needed.includes(sl));
+      });
+      score += Math.min(18, overlappingSkills.length * 6);
+
+      // +3 per loose keyword hit between profession/skills and problem text (cap +9) as fallback path
+      if (overlappingSkills.length === 0) {
+        const tokens = new Set<string>();
+        for (const s of expert.skills) {
+          for (const w of s.toLowerCase().split(/[^a-z0-9]+/)) {
+            if (w.length > 3) tokens.add(w);
+          }
+        }
+        for (const w of expert.profession.toLowerCase().split(/[^a-z0-9]+/)) {
+          if (w.length > 3) tokens.add(w);
+        }
+        let looseHits = 0;
+        for (const token of tokens) {
+          if (hay.includes(token)) looseHits += 1;
+        }
+        score += Math.min(9, looseHits * 3);
+      }
+
+      // -12 if expert belongs to a different, non-targeted profession family when a targeted-family expert exists
+      if (isDifferentFamily && hasTargetedExpertInPool) {
+        score -= 12;
+      }
+
+      const finalScore = Math.min(98, Math.max(35, Math.round(score)));
+
+      const primaryFamilyLabel = matchedFamilies[0]
+        ? FAMILY_LABELS[matchedFamilies[0]]
+        : effectiveCategory.toLowerCase();
+      const article = /^[aeiou]/i.test(primaryFamilyLabel) ? "an" : "a";
+
+      let reason: string;
+      if (isDirectFamilyMatch) {
+        reason = overlappingSkills.length
+          ? `Direct profession match: ${expert.profession} for ${article} ${primaryFamilyLabel} problem. Also covers ${overlappingSkills.slice(0, 2).join(" & ")}.`
+          : `Direct profession match: ${expert.profession} for ${article} ${primaryFamilyLabel} problem (${expert.pledgedHours} hrs pledged).`;
+      } else if (overlappingSkills.length) {
+        reason = `${expert.profession} covering ${overlappingSkills.slice(0, 2).join(" & ")} (${expert.pledgedHours} hrs pledged).`;
+      } else {
+        reason = `${expert.profession} (${expert.category}) available to support this initiative (${expert.pledgedHours} hrs pledged).`;
+      }
+
+      return {
+        expert,
+        score: finalScore,
+        reason,
+        matchedFamilies,
+        overlappingSkills,
+      };
+    })
+    .sort((a, b) => b.score - a.score || b.expert.pledgedHours - a.expert.pledgedHours);
+}
+
+export function scoreExpertAgainstText(
+  expert: Expert,
+  text: string,
+  targetSkills: string[],
+  problemCategory?: string,
+): number {
+  const [result] = rankExpertsDeterministic([expert], text, targetSkills, problemCategory);
+  return result?.score ?? 40;
 }
 
 export function deterministicRecommendExperts(
@@ -69,39 +451,28 @@ export function deterministicRecommendExperts(
   contextText: string,
   skillsNeeded: string[],
   limit = 4,
+  problemCategory?: string,
 ): RecommendedMentor[] {
-  return experts
-    .map((expert) => {
-      const score = scoreExpertAgainstText(expert, contextText, skillsNeeded);
-      const overlapping = expert.skills.filter(
-        (s) =>
-          contextText.toLowerCase().includes(s.toLowerCase()) ||
-          skillsNeeded.some(
-            (n) => s.toLowerCase().includes(n.toLowerCase()) || n.toLowerCase().includes(s.toLowerCase()),
-          ),
-      );
-      const reason = overlapping.length
-        ? `${expert.name} brings hands-on ${overlapping.slice(0, 2).join(" & ")} experience as a ${expert.profession} (${expert.pledgedHours} hrs pledged).`
-        : `${expert.name}'s background in ${expert.profession} and ${expert.category} aligns well with this initiative.`;
-      return {
-        expertId: expert.id,
-        name: expert.name,
-        profession: expert.profession,
-        location: expert.location,
-        category: expert.category,
-        skills: expert.skills,
-        score,
-        reason,
-      };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  return rankExpertsDeterministic(experts, contextText, skillsNeeded, problemCategory)
+    .slice(0, limit)
+    .map(({ expert, score, reason }) => ({
+      expertId: expert.id,
+      name: expert.name,
+      profession: expert.profession,
+      location: expert.location,
+      category: expert.category,
+      skills: expert.skills,
+      score,
+      reason,
+    }));
 }
 
-function inferProblemCategory(text: string): string {
+export function inferProblemCategory(text: string): string {
   const l = text.toLowerCase();
-  if (/zoning|lawyer|legal|immigration|eviction|tenant|discrimination|rights|contract/.test(l)) return "Legal & Advocacy";
-  if (/mental|anxiety|depress|counsel|therapy|burnout|grief/.test(l)) return "Mental Health";
+  if (/zoning|lawyer|legal|immigration|eviction|tenancy|tenant|landlord|rent|lease|housing|discrimination|rights|contract/.test(l))
+    return "Legal & Advocacy";
+  if (/mental|anxiety|depress|stress|trauma|wellbeing|psycholog|counsel|therapy|burnout|grief/.test(l))
+    return "Mental Health";
   if (/clinic|doctor|health|medical|patient|hospital|insulin/.test(l)) return "Health & Medicine";
   if (/zakat|finance|budget|fundrais|accounting|grant|donor/.test(l)) return "Finance & Zakat";
   if (/solar|energy|water|food waste|environment|climate|green|garden/.test(l)) return "Environment & Stewardship";
@@ -131,7 +502,7 @@ function fallbackBreakdown(description: string, experts: Expert[]): ProblemBreak
   };
 
   const skillsNeeded = skillsMap[category] ?? ["Strategy", "Community organizing", "Technology"];
-  const recommended = deterministicRecommendExperts(experts, `${category} ${description}`, skillsNeeded, 4);
+  const recommended = deterministicRecommendExperts(experts, `${category} ${description}`, skillsNeeded, 4, category);
 
   return {
     title: cleanTitle.length > 64 ? `${cleanTitle.slice(0, 61)}…` : cleanTitle,
@@ -210,6 +581,7 @@ Return valid JSON with: title, category (one of: ${PROBLEM_CATEGORIES.join(", ")
       `${parsed.data.title} ${validCategory} ${parsed.data.summary} ${description}`,
       parsed.data.skillsNeeded,
       4,
+      validCategory,
     );
 
     return {
@@ -295,12 +667,16 @@ export async function matchMentorshipWithAI(
     const parsed = schema.safeParse(JSON.parse(raw));
     if (!parsed.success) return { expertId: top.expertId, mentorName: top.name, score: top.score, reason: top.reason, aiPowered: false };
 
-    const picked = candidates.find((c) => c.expertId === parsed.data.expertId) ?? top;
+    const aiPicked = candidates.find((c) => c.expertId === parsed.data.expertId);
+    // Keep profession-family deterministic match dominant: AI cannot override a direct profession match
+    const picked = aiPicked && top.score - aiPicked.score <= 10 ? aiPicked : top;
+    const blendedScore = Math.min(98, Math.max(35, Math.round(0.65 * picked.score + 0.35 * parsed.data.score)));
+    const reason = picked.expertId === aiPicked?.expertId ? parsed.data.reason : picked.reason;
     return {
       expertId: picked.expertId,
       mentorName: picked.name,
-      score: Math.round(parsed.data.score),
-      reason: parsed.data.reason,
+      score: blendedScore,
+      reason,
       aiPowered: true,
     };
   } catch (error) {
