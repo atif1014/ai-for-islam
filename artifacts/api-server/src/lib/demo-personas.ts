@@ -662,25 +662,64 @@ async function backfillProjectAndProblemBriefs(): Promise<void> {
   }
 }
 
+function extractErrorDetails(err: unknown): Record<string, unknown> {
+  if (!err || typeof err !== "object") return { message: String(err) };
+  const e = err as Record<string, unknown>;
+  const cause = e.cause && typeof e.cause === "object" ? (e.cause as Record<string, unknown>) : null;
+  const clerkErrors = Array.isArray(e.errors)
+    ? e.errors.map((item: unknown) => {
+        if (!item || typeof item !== "object") return item;
+        const ce = item as Record<string, unknown>;
+        return { code: ce.code, message: ce.message, longMessage: ce.longMessage };
+      })
+    : undefined;
+  return {
+    message: e.message,
+    status: e.status ?? e.statusCode,
+    clerkTraceId: e.clerkTraceId,
+    clerkErrors,
+    dbCode: e.code ?? cause?.code,
+    dbConstraint: e.constraint ?? cause?.constraint,
+  };
+}
+
 async function upsertMemberByEmail(params: {
   clerkId: string;
   email: string;
   name: string;
   isDemo: boolean;
+  role?: string | null;
 }) {
-  const [byEmail] = await db
-    .select()
-    .from(communityMembersTable)
-    .where(eq(communityMembersTable.email, params.email))
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const [byClerk] = await tx
+      .select()
+      .from(communityMembersTable)
+      .where(eq(communityMembersTable.clerkId, params.clerkId))
+      .limit(1);
 
-  if (byEmail) {
-    if (
-      byEmail.clerkId !== params.clerkId ||
-      byEmail.name !== params.name ||
-      byEmail.isDemo !== params.isDemo
-    ) {
-      const [updated] = await db
+    const [byEmail] = await tx
+      .select()
+      .from(communityMembersTable)
+      .where(eq(communityMembersTable.email, params.email))
+      .limit(1);
+
+    // If a row already holds this clerkId, update THAT row directly so we never violate community_members_clerk_id_unique.
+    if (byClerk) {
+      const [updated] = await tx
+        .update(communityMembersTable)
+        .set({
+          email: params.email,
+          name: params.name,
+          isDemo: params.isDemo,
+        })
+        .where(eq(communityMembersTable.id, byClerk.id))
+        .returning();
+      return updated;
+    }
+
+    // No row holds params.clerkId yet. If a row matches by email, safely attach params.clerkId to it.
+    if (byEmail) {
+      const [updated] = await tx
         .update(communityMembersTable)
         .set({
           clerkId: params.clerkId,
@@ -691,23 +730,22 @@ async function upsertMemberByEmail(params: {
         .returning();
       return updated;
     }
-    return byEmail;
-  }
 
-  const [inserted] = await db
-    .insert(communityMembersTable)
-    .values({
-      clerkId: params.clerkId,
-      email: params.email,
-      name: params.name,
-      isDemo: params.isDemo,
-    })
-    .onConflictDoUpdate({
-      target: communityMembersTable.clerkId,
-      set: { email: params.email, name: params.name, isDemo: params.isDemo },
-    })
-    .returning();
-  return inserted;
+    const [inserted] = await tx
+      .insert(communityMembersTable)
+      .values({
+        clerkId: params.clerkId,
+        email: params.email,
+        name: params.name,
+        isDemo: params.isDemo,
+      })
+      .onConflictDoUpdate({
+        target: communityMembersTable.clerkId,
+        set: { email: params.email, name: params.name, isDemo: params.isDemo },
+      })
+      .returning();
+    return inserted;
+  });
 }
 
 export async function ensureDemoPersonaClerkUser(key: DemoPersonaKey): Promise<{
@@ -715,28 +753,73 @@ export async function ensureDemoPersonaClerkUser(key: DemoPersonaKey): Promise<{
   member: typeof communityMembersTable.$inferSelect;
 }> {
   const config = DEMO_PERSONAS[key];
-  const existing = await clerkClient.users.getUserList({
-    emailAddress: [config.email],
-    limit: 1,
-  });
+  let user: { id: string } | undefined;
 
-  let user = existing.data[0];
-  if (!user) {
-    user = await clerkClient.users.createUser({
+  try {
+    const existing = await clerkClient.users.getUserList({
       emailAddress: [config.email],
-      password: config.password,
-      firstName: config.firstName,
-      lastName: config.lastName,
+      limit: 1,
     });
-    logger.info({ persona: key, email: config.email }, "Created demo persona Clerk user");
+    user = existing.data[0];
+
+    if (!user) {
+      try {
+        user = await clerkClient.users.createUser({
+          emailAddress: [config.email],
+          password: config.password,
+          skipPasswordChecks: true,
+          firstName: config.firstName,
+          lastName: config.lastName,
+        });
+        logger.info({ persona: key, email: config.email }, "Created demo persona Clerk user");
+      } catch (createErr) {
+        logger.warn(
+          { persona: key, email: config.email, details: extractErrorDetails(createErr) },
+          "Clerk createUser with password failed; retrying without password for ticket flow",
+        );
+        // Check again in case of race/existing email, else create passwordless
+        const retryExisting = await clerkClient.users.getUserList({
+          emailAddress: [config.email],
+          limit: 1,
+        });
+        user = retryExisting.data[0];
+        if (!user) {
+          user = await clerkClient.users.createUser({
+            emailAddress: [config.email],
+            skipPasswordRequirement: true,
+            firstName: config.firstName,
+            lastName: config.lastName,
+          });
+          logger.info(
+            { persona: key, email: config.email },
+            "Created passwordless demo persona Clerk user",
+          );
+        }
+      }
+    }
+  } catch (clerkErr) {
+    logger.error(
+      { persona: key, email: config.email, details: extractErrorDetails(clerkErr) },
+      "Clerk demo persona lookup/creation failed",
+    );
+    throw clerkErr;
   }
 
-  const member = await upsertMemberByEmail({
-    clerkId: user.id,
-    email: config.email,
-    name: config.fullName,
-    isDemo: true,
-  });
+  let member: typeof communityMembersTable.$inferSelect;
+  try {
+    member = await upsertMemberByEmail({
+      clerkId: user.id,
+      email: config.email,
+      name: config.fullName,
+      isDemo: true,
+    });
+  } catch (dbErr) {
+    logger.error(
+      { persona: key, email: config.email, clerkUserId: user.id, details: extractErrorDetails(dbErr) },
+      "DB upsert for demo persona failed",
+    );
+    throw dbErr;
+  }
 
   if (key === "expert") {
     await db

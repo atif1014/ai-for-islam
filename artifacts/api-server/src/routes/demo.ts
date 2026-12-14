@@ -76,7 +76,26 @@ async function handleDemoSignIn(req: Request, res: Response, forcedPersona?: Dem
       roleLabel: DEMO_PERSONAS[persona].roleLabel,
     });
   } catch (err) {
-    logger.error({ err, persona }, "Failed to create demo sign-in token");
+    const e = err && typeof err === "object" ? (err as Record<string, unknown>) : null;
+    const status = typeof e?.status === "number" ? e.status : undefined;
+    if (status === 429) {
+      res.status(429).json({
+        error: "Too many demo sign-in attempts right now. Please wait a minute and try again.",
+      });
+      return;
+    }
+    const cause = e?.cause && typeof e.cause === "object" ? (e.cause as Record<string, unknown>) : null;
+    logger.error(
+      {
+        err,
+        persona,
+        clerkStatus: status,
+        clerkErrors: e?.errors,
+        dbCode: e?.code ?? cause?.code,
+        dbConstraint: e?.constraint ?? cause?.constraint,
+      },
+      "Failed to create demo sign-in token",
+    );
     res.status(500).json({
       error: "Unable to start demo session right now. Please try again.",
     });

@@ -55,16 +55,6 @@ const PERSONAS: PersonaCard[] = [
     whatToTry: 'See your accepted AI mentorship circle, followed projects, and request to join another cohort.',
     icon: GraduationCap,
   },
-  {
-    key: 'judge',
-    buttonLabel: 'Sign in as judge (one click)',
-    name: 'Amina Rahman',
-    role: 'Evaluation account',
-    email: 'judge@aiforislam.com',
-    whatToTry: 'Full evaluation access to inspect projects, problems, ranking, mentorship, and requests.',
-    icon: ShieldCheck,
-    primary: true,
-  },
 ];
 
 export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
@@ -209,6 +199,41 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
           {error}
         </div>
       )}
+
+      <div
+        className="demo-judge-bar"
+        style={{
+          marginTop: 16,
+          padding: '12px 16px',
+          borderRadius: 12,
+          border: '1px solid rgba(127, 239, 242, 0.2)',
+          background: 'rgba(11, 20, 51, 0.72)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <ShieldCheck size={16} style={{ color: '#7FEFF2', flexShrink: 0 }} />
+          <span style={{ fontSize: 13, color: '#F2F7FF', fontWeight: 600 }}>
+            For buildathon judges: full-access account
+          </span>
+          <small style={{ fontSize: 12, color: '#9FB0D0' }}>
+            Backup login: <code>judge@aiforislam.com</code> / <code>RamadanJudge2026!</code>
+          </small>
+        </div>
+        <button
+          type="button"
+          className="button button-outline button-compact"
+          disabled={!isLoaded || loadingKey !== null}
+          onClick={() => handlePersonaSignIn('judge')}
+        >
+          {loadingKey === 'judge' ? <LoaderCircle className="spin" size={14} /> : <ShieldCheck size={14} />}
+          Sign in as judge (one click)
+        </button>
+      </div>
 
       <div className="demo-reset-row">
         <small>Shared evaluation accounts — please do not enter personal information.</small>
