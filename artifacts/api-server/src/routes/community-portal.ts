@@ -22,9 +22,9 @@ import { getDemoPersonaKey } from "../lib/demo-personas";
 const router: IRouter = Router();
 
 function roleBadgeFor(role: string | null | undefined): string {
-  if (role === "organization") return "Organizations & community centres";
-  if (role === "expert") return "Expert";
-  if (role === "student") return "Student";
+  if (role === "organization") return "Community centres & organizations";
+  if (role === "expert") return "Experts";
+  if (role === "student") return "Students & volunteers";
   return "Builder";
 }
 

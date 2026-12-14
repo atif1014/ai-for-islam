@@ -4,7 +4,6 @@ import { useSignIn } from '@clerk/react/legacy';
 import { useLocation } from 'wouter';
 import {
   Building2,
-  Code2,
   GraduationCap,
   LoaderCircle,
   RotateCcw,
@@ -15,7 +14,7 @@ import {
 import { useResetDemoData } from '@/lib/platform-api';
 import { useToast } from '@/hooks/use-toast';
 
-type PersonaKey = 'org' | 'expert' | 'developer' | 'student' | 'judge';
+type PersonaKey = 'org' | 'expert' | 'student' | 'judge';
 
 interface PersonaCard {
   key: PersonaKey;
@@ -31,9 +30,9 @@ interface PersonaCard {
 const PERSONAS: PersonaCard[] = [
   {
     key: 'org',
-    buttonLabel: 'Organization (TMO)',
-    name: 'Toronto Muslim Organization (TMO)',
-    role: 'Demo data · Omar Siddiqui, Community Programs Lead',
+    buttonLabel: 'Community centre (TMO)',
+    name: 'Community centre (TMO)',
+    role: 'Omar Siddiqui, Community Programs Lead',
     email: 'org.demo@aiforislam.com',
     whatToTry: 'View TMO’s 2 needs (Newcomer Tenancy Help & AI FAQ Assistant + Youth AI Skills Saturdays), see Sarah Mohammed as #1 match, and manage invites & meetings.',
     icon: Building2,
@@ -41,26 +40,17 @@ const PERSONAS: PersonaCard[] = [
   {
     key: 'expert',
     buttonLabel: 'Expert (Sarah Mohammed)',
-    name: 'Sarah Mohammed',
-    role: 'Legal assistant & paralegal with AI skills · Toronto',
+    name: 'Expert (Sarah Mohammed)',
+    role: 'Legal assistant, AI skills, Toronto',
     email: 'expert.demo@aiforislam.com',
     whatToTry: 'Accept TMO’s invite, propose a meeting, invite Ahmed Hassan to the team, post a volunteer role, and track progress.',
     icon: UserCheck,
   },
   {
-    key: 'developer',
-    buttonLabel: 'Developer (Ahmed Hassan)',
-    name: 'Ahmed Hassan',
-    role: 'Full-stack developer (React, Node, LLM apps) · Mississauga',
-    email: 'developer.demo@aiforislam.com',
-    whatToTry: 'Accept team invites from project leads and help ship AI assistants and web tools.',
-    icon: Code2,
-  },
-  {
     key: 'student',
     buttonLabel: 'Student (Yusuf Ali)',
-    name: 'Yusuf Ali',
-    role: 'University MSA · Computer Science · Toronto',
+    name: 'Student (Yusuf Ali)',
+    role: 'University MSA',
     email: 'student.demo@aiforislam.com',
     whatToTry: 'Browse the community feed and free AI workshops, and apply to open volunteer roles.',
     icon: GraduationCap,
@@ -147,16 +137,16 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
         <span className="overline overline-cyan">Guided proof-of-concept walkthrough</span>
         <ol className="demo-walkthrough-steps">
           <li>
-            <b>Sign in as Organization (TMO)</b> → open the Newcomer Tenancy need → see <b>Sarah Mohammed</b> as the top match (invite already sent).
+            <b>Sign in as Community centre (TMO)</b> → open the Newcomer Tenancy need → see <b>Sarah Mohammed</b> as the top match (invite already sent).
           </li>
           <li>
-            <b>Switch to Sarah Mohammed</b> → Accept the invite → propose a meeting (online link or in person).
+            <b>Switch to Expert (Sarah Mohammed)</b> → Accept the invite → propose a meeting (online link or in person).
           </li>
           <li>
             <b>As Sarah</b> → open the project or <b>My team</b> → invite <b>Ahmed Hassan</b> to the team and post a volunteer role.
           </li>
           <li>
-            <b>Switch to Yusuf Ali</b> → browse the community feed and workshops → apply to the volunteer role.
+            <b>Switch to Student (Yusuf Ali)</b> → browse the community feed and workshops → apply to the volunteer role.
           </li>
           <li>
             <b>Back as Sarah</b> → accept Yusuf → mark the meeting held, add an update, and view the <b>Tracker</b>.

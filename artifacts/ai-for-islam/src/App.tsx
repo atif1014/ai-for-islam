@@ -123,7 +123,7 @@ const SIDEBAR_BY_ROLE: Record<string, SidebarItem[]> = {
   ],
   default: [
     { href: '/dashboard', label: 'Dashboard', subtitle: 'Full platform overview', icon: LayoutDashboard },
-    { href: '/org', label: 'Org Home', subtitle: 'Organizations & centres view', icon: Scale },
+    { href: '/org', label: 'Org Home', subtitle: 'Community centres & organizations', icon: Scale },
     { href: '/expert', label: 'Expert Home', subtitle: 'Matched needs & team view', icon: UsersRound },
     { href: '/community', label: 'Community', subtitle: 'Feed & volunteer roles', icon: HeartHandshake },
     { href: '/workshops', label: 'Workshops', subtitle: '16 free courses & local events', icon: GraduationCap },
@@ -686,11 +686,11 @@ function AppShell({ children }: { children: ReactNode }) {
     profile.data?.isJudge
       ? 'FULL ACCESS · JUDGE'
       : profile.data?.role === 'organization'
-        ? 'ORGANIZATIONS & CENTRES'
+        ? 'COMMUNITY CENTRES & ORGANIZATIONS'
         : profile.data?.role === 'expert'
-          ? 'EXPERT WORKSPACE'
+          ? 'EXPERTS'
           : profile.data?.role === 'student'
-            ? 'STUDENT & VOLUNTEER'
+            ? 'STUDENTS & VOLUNTEERS'
             : 'PLATFORM';
 
   const handleSwitchDemo = async () => {

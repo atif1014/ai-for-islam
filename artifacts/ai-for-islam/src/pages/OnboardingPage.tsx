@@ -173,7 +173,7 @@ export function OnboardingPage() {
                 <Building2 size={20} />
               </span>
               <div style={{ flex: 1 }}>
-                <b style={{ fontSize: 16, display: 'block' }}>Organizations &amp; community centres</b>
+                <b style={{ fontSize: 16, display: 'block' }}>Community centres &amp; organizations</b>
                 <small style={{ fontSize: 13 }}>
                   Masjids, community centres, nonprofits, and MSAs posting real needs and matching with Muslim experts.
                 </small>
@@ -191,7 +191,7 @@ export function OnboardingPage() {
                 <UserCheck size={20} />
               </span>
               <div style={{ flex: 1 }}>
-                <b style={{ fontSize: 16, display: 'block' }}>Expert or professional</b>
+                <b style={{ fontSize: 16, display: 'block' }}>Experts</b>
                 <small style={{ fontSize: 13 }}>
                   Lawyers, engineers, doctors, educators, and designers offering skills, leading projects, and building teams.
                 </small>
@@ -209,7 +209,7 @@ export function OnboardingPage() {
                 <GraduationCap size={20} />
               </span>
               <div style={{ flex: 1 }}>
-                <b style={{ fontSize: 16, display: 'block' }}>Student or volunteer</b>
+                <b style={{ fontSize: 16, display: 'block' }}>Students &amp; volunteers</b>
                 <small style={{ fontSize: 13 }}>
                   MSA members, university students, and volunteers joining the community feed, free AI workshops, and real project roles.
                 </small>
