@@ -30,26 +30,26 @@ interface PersonaCard {
 const PERSONAS: PersonaCard[] = [
   {
     key: 'org',
-    buttonLabel: 'Community centre (TMO)',
-    name: 'Community centre (TMO)',
+    buttonLabel: 'Organization',
+    name: 'Organization',
     role: 'Omar Siddiqui, Community Programs Lead',
     email: 'org.demo@aiforislam.com',
-    whatToTry: 'View TMO’s 2 needs (Newcomer Tenancy Help & AI FAQ Assistant + Youth AI Skills Saturdays), see Sarah Mohammed as #1 match, and manage invites & meetings.',
+    whatToTry: 'View 2 posted needs (Newcomer Tenancy Help & AI FAQ Assistant + Youth AI Skills Saturdays), see Sarah Mohammed as #1 match, and manage invites & meetings.',
     icon: Building2,
   },
   {
     key: 'expert',
-    buttonLabel: 'Expert (Sarah Mohammed)',
-    name: 'Expert (Sarah Mohammed)',
+    buttonLabel: 'Expert',
+    name: 'Expert',
     role: 'Legal assistant, AI skills, Toronto',
     email: 'expert.demo@aiforislam.com',
-    whatToTry: 'Accept TMO’s invite, propose a meeting, invite Ahmed Hassan to the team, post a volunteer role, and track progress.',
+    whatToTry: 'Accept the pending invite, propose a meeting, invite Ahmed Hassan to the team, post a volunteer role, and track progress.',
     icon: UserCheck,
   },
   {
     key: 'student',
-    buttonLabel: 'Student (Yusuf Ali)',
-    name: 'Student (Yusuf Ali)',
+    buttonLabel: 'Student',
+    name: 'Student',
     role: 'University MSA',
     email: 'student.demo@aiforislam.com',
     whatToTry: 'Browse the community feed and free AI workshops, and apply to open volunteer roles.',
@@ -137,16 +137,16 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
         <span className="overline overline-cyan">Guided proof-of-concept walkthrough</span>
         <ol className="demo-walkthrough-steps">
           <li>
-            <b>Sign in as Community centre (TMO)</b> → open the Newcomer Tenancy need → see <b>Sarah Mohammed</b> as the top match (invite already sent).
+            <b>Sign in as Organization</b> → open the Newcomer Tenancy need → see <b>Sarah Mohammed</b> as the top match (invite already sent).
           </li>
           <li>
-            <b>Switch to Expert (Sarah Mohammed)</b> → Accept the invite → propose a meeting (online link or in person).
+            <b>Switch to Expert</b> → Accept the invite → propose a meeting (online link or in person).
           </li>
           <li>
             <b>As Sarah</b> → open the project or <b>My team</b> → invite <b>Ahmed Hassan</b> to the team and post a volunteer role.
           </li>
           <li>
-            <b>Switch to Student (Yusuf Ali)</b> → browse the community feed and workshops → apply to the volunteer role.
+            <b>Switch to Student</b> → browse the community feed and workshops → apply to the volunteer role.
           </li>
           <li>
             <b>Back as Sarah</b> → accept Yusuf → mark the meeting held, add an update, and view the <b>Tracker</b>.

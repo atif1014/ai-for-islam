@@ -87,7 +87,7 @@ type SidebarItem = { href: string; label: string; subtitle: string; icon: typeof
 
 const SIDEBAR_BY_ROLE: Record<string, SidebarItem[]> = {
   organization: [
-    { href: '/org', label: 'Org Home', subtitle: 'Your needs, matches & team', icon: LayoutDashboard },
+    { href: '/org', label: 'Organization', subtitle: 'Needs, matches & team', icon: LayoutDashboard },
     { href: '/projects', label: 'Needs & Projects', subtitle: 'Browse & post community briefs', icon: FolderKanban },
     { href: '/experts', label: 'Experts', subtitle: 'Muslim professionals by skill', icon: UsersRound },
     { href: '/requests', label: 'Requests', subtitle: 'Invites & incoming offers', icon: MessageCircle },
@@ -99,7 +99,7 @@ const SIDEBAR_BY_ROLE: Record<string, SidebarItem[]> = {
     { href: '/activity', label: 'Live Activity', subtitle: 'Recent platform milestones', icon: Activity },
   ],
   expert: [
-    { href: '/expert', label: 'Expert Home', subtitle: 'Matched needs, invites & team', icon: LayoutDashboard },
+    { href: '/expert', label: 'Expert', subtitle: 'Matched needs, invites & team', icon: LayoutDashboard },
     { href: '/projects', label: 'Needs & Projects', subtitle: 'Community briefs needing help', icon: FolderKanban },
     { href: '/requests', label: 'Requests', subtitle: 'Accept invites & track offers', icon: MessageCircle },
     { href: '/tracker', label: 'Tracker', subtitle: 'Meetings & progress notes', icon: ClipboardCheck },
@@ -123,9 +123,9 @@ const SIDEBAR_BY_ROLE: Record<string, SidebarItem[]> = {
   ],
   default: [
     { href: '/dashboard', label: 'Dashboard', subtitle: 'Full platform overview', icon: LayoutDashboard },
-    { href: '/org', label: 'Org Home', subtitle: 'Community centres & organizations', icon: Scale },
-    { href: '/expert', label: 'Expert Home', subtitle: 'Matched needs & team view', icon: UsersRound },
-    { href: '/community', label: 'Community', subtitle: 'Feed & volunteer roles', icon: HeartHandshake },
+    { href: '/org', label: 'Organization', subtitle: 'Organization / community centre', icon: Scale },
+    { href: '/expert', label: 'Expert', subtitle: 'Matched needs & team view', icon: UsersRound },
+    { href: '/community', label: 'Student', subtitle: 'Feed & volunteer roles', icon: HeartHandshake },
     { href: '/workshops', label: 'Workshops', subtitle: '16 free courses & local events', icon: GraduationCap },
     { href: '/projects', label: 'Needs & Projects', subtitle: 'Unified needs & projects', icon: FolderKanban },
     { href: '/requests', label: 'Requests', subtitle: 'Invites & offers inbox', icon: MessageCircle },
@@ -686,11 +686,11 @@ function AppShell({ children }: { children: ReactNode }) {
     profile.data?.isJudge
       ? 'FULL ACCESS · JUDGE'
       : profile.data?.role === 'organization'
-        ? 'COMMUNITY CENTRES & ORGANIZATIONS'
+        ? 'ORGANIZATION'
         : profile.data?.role === 'expert'
-          ? 'EXPERTS'
+          ? 'EXPERT'
           : profile.data?.role === 'student'
-            ? 'STUDENTS & VOLUNTEERS'
+            ? 'STUDENT'
             : 'PLATFORM';
 
   const handleSwitchDemo = async () => {

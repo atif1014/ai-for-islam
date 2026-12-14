@@ -54,7 +54,7 @@ export function OrgHomePage() {
       <div className="page-heading">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow">Community centres &amp; organizations</span>
+            <span className="eyebrow">Organization</span>
             {org?.isDemo && <span className="demo-pill">Demo data</span>}
           </div>
           <h1>{org?.name ?? 'Organization Workspace'}</h1>

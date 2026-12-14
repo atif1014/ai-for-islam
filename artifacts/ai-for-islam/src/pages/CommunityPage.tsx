@@ -54,7 +54,7 @@ export function CommunityPage() {
     <div className="platform-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Students &amp; volunteers</span>
+          <span className="eyebrow">Student</span>
           <h1>Community Feed &amp; Volunteer Roles</h1>
           <p>
             Share progress, learn from Muslim builders across organizations and experts, and apply for real volunteer roles.

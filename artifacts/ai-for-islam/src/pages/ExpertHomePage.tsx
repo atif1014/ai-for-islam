@@ -65,7 +65,7 @@ export function ExpertHomePage() {
     <div className="platform-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Experts</span>
+          <span className="eyebrow">Expert</span>
           <h1>{profile ? `Welcome, ${profile.name}` : 'Expert Home'}</h1>
           <p>
             {profile
