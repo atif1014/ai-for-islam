@@ -74,31 +74,69 @@ const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 
 const topNavItems = [
   { href: '/', label: 'Home' },
-  { href: '/projects', label: 'Projects' },
-  { href: '/problems', label: 'Problems' },
-  { href: '/mentorship', label: 'Mentorship' },
+  { href: '/projects', label: 'Needs & Projects' },
+  { href: '/community', label: 'Community' },
+  { href: '/workshops', label: 'Workshops' },
   { href: '/case-studies', label: 'Case Studies' },
-  { href: '/tools', label: 'Tools' },
+  { href: '/tools', label: 'AI Tools' },
   { href: '/directory', label: 'Resources' },
   { href: '/mission', label: 'Mission' },
 ];
 
-const sidebarNavItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/requests', label: 'Requests', icon: MessageCircle },
-  { href: '/tracker', label: 'Tracker', icon: ClipboardCheck },
-  { href: '/projects', label: 'Projects', icon: FolderKanban },
-  { href: '/problems', label: 'Problems', icon: Lightbulb },
-  { href: '/case-studies', label: 'Case Studies', icon: BookOpen },
-  { href: '/activity', label: 'Live Activity', icon: Activity },
-  { href: '/mentorship', label: 'Mentorship', icon: GraduationCap },
-  { href: '/tools', label: 'AI Tools', icon: Wrench },
-  { href: '/directory', label: 'Resources', icon: Globe2 },
-  { href: '/needs', label: 'Skills Sadaqah', icon: HeartHandshake },
-  { href: '/experts', label: 'Expert Directory', icon: UsersRound },
-  { href: '/mission', label: 'Mission & Vision', icon: Scale },
-  { href: '/roadmap', label: 'Roadmap', icon: Compass },
-];
+type SidebarItem = { href: string; label: string; subtitle: string; icon: typeof LayoutDashboard };
+
+const SIDEBAR_BY_ROLE: Record<string, SidebarItem[]> = {
+  organization: [
+    { href: '/org', label: 'Org Home', subtitle: 'Your needs, matches & team', icon: LayoutDashboard },
+    { href: '/projects', label: 'Needs & Projects', subtitle: 'Browse & post community briefs', icon: FolderKanban },
+    { href: '/experts', label: 'Experts', subtitle: 'Muslim professionals by skill', icon: UsersRound },
+    { href: '/requests', label: 'Requests', subtitle: 'Invites & incoming offers', icon: MessageCircle },
+    { href: '/tracker', label: 'Tracker', subtitle: 'Meetings & private updates', icon: ClipboardCheck },
+    { href: '/workshops', label: 'Workshops', subtitle: 'Free AI courses & local events', icon: GraduationCap },
+    { href: '/case-studies', label: 'Case Studies', subtitle: 'Completed community playbooks', icon: BookOpen },
+    { href: '/tools', label: 'AI Tools', subtitle: '54 curated builder tools', icon: Wrench },
+    { href: '/directory', label: 'Resources', subtitle: 'Verified public directory', icon: Globe2 },
+    { href: '/activity', label: 'Live Activity', subtitle: 'Recent platform milestones', icon: Activity },
+  ],
+  expert: [
+    { href: '/expert', label: 'Expert Home', subtitle: 'Matched needs, invites & team', icon: LayoutDashboard },
+    { href: '/projects', label: 'Needs & Projects', subtitle: 'Community briefs needing help', icon: FolderKanban },
+    { href: '/requests', label: 'Requests', subtitle: 'Accept invites & track offers', icon: MessageCircle },
+    { href: '/tracker', label: 'Tracker', subtitle: 'Meetings & progress notes', icon: ClipboardCheck },
+    { href: '/community', label: 'Community', subtitle: 'Builder feed & volunteer roles', icon: HeartHandshake },
+    { href: '/workshops', label: 'Workshops', subtitle: 'Free AI courses & events', icon: GraduationCap },
+    { href: '/experts', label: 'Experts', subtitle: 'Find collaborators by skill', icon: UsersRound },
+    { href: '/case-studies', label: 'Case Studies', subtitle: 'Published community outcomes', icon: BookOpen },
+    { href: '/tools', label: 'AI Tools', subtitle: '54 curated builder tools', icon: Wrench },
+    { href: '/directory', label: 'Resources', subtitle: 'Verified public directory', icon: Globe2 },
+    { href: '/activity', label: 'Live Activity', subtitle: 'Recent platform milestones', icon: Activity },
+  ],
+  student: [
+    { href: '/community', label: 'Community', subtitle: 'Feed & open volunteer roles', icon: HeartHandshake },
+    { href: '/workshops', label: 'Workshops', subtitle: 'Free AI courses & local events', icon: GraduationCap },
+    { href: '/projects', label: 'Needs & Projects', subtitle: 'Real community AI builds', icon: FolderKanban },
+    { href: '/case-studies', label: 'Case Studies', subtitle: 'Learn from finished builds', icon: BookOpen },
+    { href: '/tools', label: 'AI Tools', subtitle: '54 curated builder tools', icon: Wrench },
+    { href: '/directory', label: 'Resources', subtitle: 'Verified public directory', icon: Globe2 },
+    { href: '/mentorship', label: 'Mentorship', subtitle: 'Guided Muslim builder circles', icon: Compass },
+    { href: '/activity', label: 'Live Activity', subtitle: 'Recent platform milestones', icon: Activity },
+  ],
+  default: [
+    { href: '/dashboard', label: 'Dashboard', subtitle: 'Full platform overview', icon: LayoutDashboard },
+    { href: '/org', label: 'Org Home', subtitle: 'Organizations & centres view', icon: Scale },
+    { href: '/expert', label: 'Expert Home', subtitle: 'Matched needs & team view', icon: UsersRound },
+    { href: '/community', label: 'Community', subtitle: 'Feed & volunteer roles', icon: HeartHandshake },
+    { href: '/workshops', label: 'Workshops', subtitle: '16 free courses & local events', icon: GraduationCap },
+    { href: '/projects', label: 'Needs & Projects', subtitle: 'Unified needs & projects', icon: FolderKanban },
+    { href: '/requests', label: 'Requests', subtitle: 'Invites & offers inbox', icon: MessageCircle },
+    { href: '/tracker', label: 'Tracker', subtitle: 'Private engagements & meetings', icon: ClipboardCheck },
+    { href: '/experts', label: 'Experts', subtitle: 'Muslim professionals directory', icon: Lightbulb },
+    { href: '/case-studies', label: 'Case Studies', subtitle: 'Published impact stories', icon: BookOpen },
+    { href: '/tools', label: 'AI Tools', subtitle: '54 curated builder tools', icon: Wrench },
+    { href: '/directory', label: 'Resources', subtitle: 'Verified public directory', icon: Globe2 },
+    { href: '/activity', label: 'Live Activity', subtitle: 'Public milestone stream', icon: Activity },
+  ],
+};
 
 const categories = [
   'Design & Technology',
@@ -143,6 +181,8 @@ function PublicHeader() {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const { isSignedIn } = useUser();
+  const profile = useMyProfile(Boolean(isSignedIn));
+  const homeHref = profile.data?.landingPath || '/dashboard';
 
   return <header className="public-header wrap">
     <Brand />
@@ -162,8 +202,8 @@ function PublicHeader() {
       {isSignedIn ? (
         <>
           <NotificationsBell enabled={Boolean(isSignedIn)} />
-          <Link href="/dashboard" className="button button-primary">
-            Dashboard <ArrowRight size={15} />
+          <Link href={homeHref} className="button button-primary">
+            Workspace <ArrowRight size={15} />
           </Link>
         </>
       ) : (
@@ -192,12 +232,12 @@ function PublicFooter() {
         <span>Every Muslim a builder. Serving the Ummah with AI.</span>
         <div className="footer-links">
           <Link href="/mission">Mission</Link>
-          <Link href="/problems">Problems</Link>
-          <Link href="/projects">Projects</Link>
+          <Link href="/projects">Needs &amp; Projects</Link>
+          <Link href="/community">Community</Link>
+          <Link href="/workshops">Workshops</Link>
           <Link href="/case-studies">Case Studies</Link>
           <Link href="/activity">Live Activity</Link>
-          <Link href="/mentorship">Mentorship</Link>
-          <Link href="/tools">Tools</Link>
+          <Link href="/tools">AI Tools</Link>
           <Link href="/directory">Resources</Link>
           <Link href="/impact">Impact</Link>
           <Link href="/status">Status</Link>
@@ -630,10 +670,28 @@ function AppShell({ children }: { children: ReactNode }) {
   const { signOut } = useClerk();
   const [location, setLocation] = useLocation();
   const session = useGetCommunitySession();
+  const profile = useMyProfile(true);
   const offers = useHelpOffers(true);
   const pendingCount = offers.data?.pendingIncomingCount ?? 0;
   const name = session.data?.name || 'Community member';
   const isDemo = Boolean(session.data?.isDemo);
+  const roleKey =
+    profile.data?.isJudge
+      ? 'default'
+      : profile.data?.role && SIDEBAR_BY_ROLE[profile.data.role]
+        ? profile.data.role
+        : 'default';
+  const sidebarNavItems = SIDEBAR_BY_ROLE[roleKey];
+  const sidebarRoleLabel =
+    profile.data?.isJudge
+      ? 'FULL ACCESS · JUDGE'
+      : profile.data?.role === 'organization'
+        ? 'ORGANIZATIONS & CENTRES'
+        : profile.data?.role === 'expert'
+          ? 'EXPERT WORKSPACE'
+          : profile.data?.role === 'student'
+            ? 'STUDENT & VOLUNTEER'
+            : 'PLATFORM';
 
   const handleSwitchDemo = async () => {
     await signOut({ redirectUrl: undefined });
@@ -643,7 +701,7 @@ function AppShell({ children }: { children: ReactNode }) {
   return <div className="app-shell">
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="sidebar-top"><Brand light /><button className="icon-button mobile-close" aria-label="Close menu" onClick={() => setMobileOpen(false)}><X size={18} /></button></div>
-      <div className="sidebar-label">PLATFORM</div>
+      <div className="sidebar-label">{sidebarRoleLabel}</div>
       <nav className="sidebar-nav" aria-label="Workspace">
         {sidebarNavItems.map(item => {
           const isActive =
@@ -654,11 +712,15 @@ function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              title={item.subtitle}
               onClick={() => setMobileOpen(false)}
               className={`sidebar-link ${isActive ? 'sidebar-active' : ''}`}
             >
               <item.icon size={17} strokeWidth={1.8} />
-              <span>{item.label}</span>
+              <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                <span>{item.label}</span>
+                <small style={{ fontSize: 10.5, color: '#9FB0D0', fontWeight: 400 }}>{item.subtitle}</small>
+              </span>
               {item.href === '/requests' && pendingCount > 0 && (
                 <span className="sidebar-count-badge" aria-label={`${pendingCount} pending requests`}>
                   {pendingCount}

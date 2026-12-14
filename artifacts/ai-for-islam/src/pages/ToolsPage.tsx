@@ -9,6 +9,9 @@ export const AI_TOOL_CATEGORIES = [
   'App building',
   'Writing & chat',
   'Research',
+  'Data & ML',
+  'Local & open',
+  'Automation',
   'Image & video',
   'Design',
   'Audio',
@@ -62,15 +65,18 @@ export function ToolsPage() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">AI Builder Stack · Curated Catalog</span>
-          <h1>Tools our builders use.</h1>
+          <h1>Best AI tools for builders: curated and regularly updated</h1>
           <p>
-            Official links to the AI coding, research, writing, design, and media tools Muslim
-            engineers, students, educators, and community teams use to move from consumers to builders.
+            Official links to the AI coding, research, writing, data, local open-weight, automation,
+            design, and media tools Muslim engineers, students, educators, and community teams use to build.
           </p>
         </div>
-        <div className="resource-count-pill">
-          <Wrench size={15} />
-          <span>{toolsQuery.data?.total ?? 26} curated tools</span>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="resource-count-pill">
+            <Wrench size={15} />
+            <span>{toolsQuery.data?.total ?? 54} curated tools</span>
+          </div>
+          <span className="demo-pill">Last updated Dec 13, 2026</span>
         </div>
       </div>
 
