@@ -14,6 +14,7 @@ import {
   mentorshipApplicationsTable,
   mentorshipCirclesTable,
   needsTable,
+  organizationsTable,
   problemsTable,
   problemSolversTable,
   projectMembersTable,
@@ -495,12 +496,19 @@ router.post("/platform/projects", async (req, res): Promise<void> => {
     return;
   }
 
+  const [memberOrg] = await db
+    .select({ id: organizationsTable.id })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.ownerMemberId, member.id))
+    .limit(1);
+
   const [created] = await db
     .insert(projectsTable)
     .values({
       ...parsed.data,
       problemSummary: parsed.data.problemSummary ?? parsed.data.problemSolved,
       memberId: member.id,
+      organizationId: memberOrg?.id ?? null,
       teamMembers: [member.name],
       followersCount: 1,
       status: "active",

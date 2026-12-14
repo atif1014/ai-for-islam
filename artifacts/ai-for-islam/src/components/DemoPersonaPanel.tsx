@@ -107,7 +107,7 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
           title: `Signed in as ${payload.name ?? key}`,
           description: 'You are now in the live demo workspace.',
         });
-        setLocation('/dashboard');
+        setLocation(payload.landingPath || '/dashboard');
         return;
       }
       throw new Error('Sign-in did not complete');

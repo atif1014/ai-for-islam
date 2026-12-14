@@ -30,6 +30,9 @@ import { TrackerPage } from '@/pages/TrackerPage';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { CaseStudiesPage } from '@/pages/CaseStudiesPage';
 import { CaseStudyDetailPage } from '@/pages/CaseStudyDetailPage';
+import { OnboardingPage } from '@/pages/OnboardingPage';
+import { OrgHomePage } from '@/pages/OrgHomePage';
+import { ExpertHomePage } from '@/pages/ExpertHomePage';
 import { MentorshipPage } from '@/pages/MentorshipPage';
 import { ToolsPage, ToolCard } from '@/pages/ToolsPage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
@@ -52,6 +55,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   useAiTools,
   useHelpOffers,
+  useMyProfile,
   usePlatformOverview,
   useProblems,
   useProjects,
@@ -596,10 +600,15 @@ function Metric({ value, label }: { value: number; label: string }) {
   return <div className="metric"><strong><AnimatedCounter value={value} /></strong><span>{label}</span></div>;
 }
 
-function Protected({ children }: { children: ReactNode }) {
+function Protected({ children, allowOnboarding = false }: { children: ReactNode; allowOnboarding?: boolean }) {
   const { isSignedIn, isLoaded } = useUser();
+  const [location] = useLocation();
+  const profile = useMyProfile(Boolean(isSignedIn));
   if (!isLoaded) return <div className="auth-loading"><LoadingBlock label="Checking your session" /></div>;
   if (!isSignedIn) return <Redirect to="/sign-in#demo" />;
+  if (!allowOnboarding && location !== '/onboarding' && profile.data?.needsOnboarding) {
+    return <Redirect to="/onboarding" />;
+  }
   return <AppShell>{children}</AppShell>;
 }
 
@@ -1383,6 +1392,9 @@ function ClerkRoutes() {
       <Route path="/case-studies"><PublicOrAuthedPage><CaseStudiesPage /></PublicOrAuthedPage></Route>
       <Route path="/activity"><PublicOrAuthedPage><ActivityPage /></PublicOrAuthedPage></Route>
       <Route path="/tracker"><Protected><TrackerPage /></Protected></Route>
+      <Route path="/onboarding"><Protected allowOnboarding><OnboardingPage /></Protected></Route>
+      <Route path="/org"><Protected><OrgHomePage /></Protected></Route>
+      <Route path="/expert"><Protected><ExpertHomePage /></Protected></Route>
       <Route path="/mentorship"><PublicOrAuthedPage><MentorshipPage /></PublicOrAuthedPage></Route>
       <Route path="/tools"><PublicOrAuthedPage><ToolsPage /></PublicOrAuthedPage></Route>
       <Route path="/directory"><PublicOrAuthedPage><DirectoryPage /></PublicOrAuthedPage></Route>

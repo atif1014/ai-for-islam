@@ -920,3 +920,184 @@ export function useRequestMentorshipSession() {
     },
   });
 }
+
+// ==================== TIER 3: ROLES, ONBOARDING & ROLE HOMES ====================
+export interface OrgTeamMemberItem {
+  id: number;
+  organizationId: number;
+  name: string;
+  role: string;
+  email: string | null;
+}
+
+export interface OrganizationProfile {
+  id: number;
+  ownerMemberId: number;
+  name: string;
+  orgType: string;
+  city: string;
+  country: string;
+  website: string | null;
+  leadName: string;
+  leadRole: string;
+  description: string;
+  isDemo: boolean;
+  teamMembers: OrgTeamMemberItem[];
+}
+
+export interface MyProfileData {
+  id: number;
+  clerkId: string;
+  email: string;
+  name: string;
+  role: 'organization' | 'expert' | 'student' | null;
+  schoolOrMsa: string | null;
+  fieldOfStudy: string | null;
+  interests: string[];
+  city: string | null;
+  country: string | null;
+  isDemo: boolean;
+  isJudge: boolean;
+  needsOnboarding: boolean;
+  landingPath: string;
+  organization: OrganizationProfile | null;
+  expertProfile: {
+    id: number;
+    name: string;
+    profession: string;
+    location: string;
+    availability: string;
+    skills: string[];
+  } | null;
+}
+
+export function useMyProfile(enabled = true) {
+  return useQuery<MyProfileData>({
+    queryKey: ['me', 'profile'],
+    queryFn: () => rootApiJson('/me/profile'),
+    enabled,
+  });
+}
+
+export function useCompleteOnboarding() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; role: string; landingPath: string }, Error, Record<string, unknown>>({
+    mutationFn: (payload) =>
+      rootApiJson('/onboarding', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['me', 'profile'] });
+      qc.invalidateQueries({ queryKey: ['org', 'home'] });
+      qc.invalidateQueries({ queryKey: ['expert', 'home'] });
+    },
+  });
+}
+
+export interface OrgHomeData {
+  organization: OrganizationProfile | null;
+  projects: Array<
+    ProjectItem & {
+      topMatches: Array<ClosestMatchItem & { pendingInviteId: number | null }>;
+      pendingOffersCount: number;
+      engagementsCount: number;
+    }
+  >;
+  upcomingMeetings: Array<{
+    id: number;
+    startsAt: string;
+    meetingType: string;
+    projectTitle: string;
+    projectId: number | null;
+    helperName: string;
+  }>;
+  pendingRequestsCount: number;
+  pendingInvitesCount: number;
+  activeEngagementsCount: number;
+}
+
+export function useOrgHome(enabled = true) {
+  return useQuery<OrgHomeData>({
+    queryKey: ['org', 'home'],
+    queryFn: () => rootApiJson('/org/home'),
+    enabled,
+  });
+}
+
+export function useAddOrgTeamMember() {
+  const qc = useQueryClient();
+  return useMutation<OrgTeamMemberItem, Error, { name: string; role: string; email?: string | null }>({
+    mutationFn: (payload) =>
+      rootApiJson('/org/team-members', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['org', 'home'] });
+      qc.invalidateQueries({ queryKey: ['me', 'profile'] });
+    },
+  });
+}
+
+export function useDeleteOrgTeamMember() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, number>({
+    mutationFn: (id) => rootApiJson(`/org/team-members/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['org', 'home'] });
+      qc.invalidateQueries({ queryKey: ['me', 'profile'] });
+    },
+  });
+}
+
+export interface ExpertHomeData {
+  expertProfile: {
+    id: number;
+    name: string;
+    profession: string;
+    location: string;
+    availability: string;
+    skills: string[];
+  } | null;
+  matchedNeeds: Array<{
+    id: number;
+    title: string;
+    tagline: string;
+    category: string;
+    teamName: string;
+    city: string | null;
+    country: string | null;
+    hoursPerWeek: number | null;
+    score: number;
+    whyMatch: string[];
+  }>;
+  pendingInvites: Array<{
+    id: number;
+    targetType: string;
+    targetId: number;
+    targetTitle: string;
+    message: string;
+    skills: string;
+    hoursPerWeek: number | null;
+  }>;
+  myOffersCount: number;
+  engagementsCount: number;
+  upcomingMeetings: Array<{
+    id: number;
+    startsAt: string;
+    meetingType: string;
+    projectTitle: string;
+    projectId: number | null;
+  }>;
+  ledProjects: Array<{
+    id: number;
+    title: string;
+    teamName: string;
+    status: string;
+    contributors: Array<{ id: number; memberName: string; role: string }>;
+    volunteerRoles: Array<{ id: number; title: string; status: string }>;
+  }>;
+}
+
+export function useExpertHome(enabled = true) {
+  return useQuery<ExpertHomeData>({
+    queryKey: ['expert', 'home'],
+    queryFn: () => rootApiJson('/expert/home'),
+    enabled,
+  });
+}
