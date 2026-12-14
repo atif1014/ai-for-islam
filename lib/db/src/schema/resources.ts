@@ -9,6 +9,7 @@ export const aiToolsTable = pgTable("ai_tools", {
   departments: text("departments").array().notNull(),
   logoSlug: text("logo_slug"),
   verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 

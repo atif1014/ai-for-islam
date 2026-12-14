@@ -7,6 +7,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { communityMembersTable } from "./community";
@@ -195,6 +196,121 @@ export const caseStudiesTable = pgTable("case_studies", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const organizationsTable = pgTable("organizations", {
+  id: serial("id").primaryKey(),
+  ownerMemberId: integer("owner_member_id")
+    .notNull()
+    .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  orgType: text("org_type").notNull().default("community_centre"),
+  city: text("city").notNull().default(""),
+  country: text("country").notNull().default(""),
+  website: text("website"),
+  leadName: text("lead_name").notNull().default(""),
+  leadRole: text("lead_role").notNull().default(""),
+  description: text("description").notNull().default(""),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orgTeamMembersTable = pgTable("org_team_members", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id")
+    .notNull()
+    .references(() => organizationsTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  role: text("role").notNull().default(""),
+  email: text("email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const volunteerRolesTable = pgTable("volunteer_roles", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id")
+    .notNull()
+    .references(() => projectsTable.id, { onDelete: "cascade" }),
+  postedByMemberId: integer("posted_by_member_id")
+    .notNull()
+    .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  skills: text("skills").array().notNull().default([]),
+  hoursPerWeek: integer("hours_per_week").notNull().default(2),
+  format: text("format").notNull().default("online"),
+  city: text("city"),
+  status: text("status").notNull().default("open"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const volunteerApplicationsTable = pgTable("volunteer_applications", {
+  id: serial("id").primaryKey(),
+  roleId: integer("role_id")
+    .notNull()
+    .references(() => volunteerRolesTable.id, { onDelete: "cascade" }),
+  applicantMemberId: integer("applicant_member_id")
+    .notNull()
+    .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});
+
+export const feedPostsTable = pgTable("feed_posts", {
+  id: serial("id").primaryKey(),
+  authorMemberId: integer("author_member_id")
+    .notNull()
+    .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const feedLikesTable = pgTable(
+  "feed_likes",
+  {
+    id: serial("id").primaryKey(),
+    postId: integer("post_id")
+      .notNull()
+      .references(() => feedPostsTable.id, { onDelete: "cascade" }),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("feed_likes_post_member_unique").on(table.postId, table.memberId)],
+);
+
+export const feedRepliesTable = pgTable("feed_replies", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id")
+    .notNull()
+    .references(() => feedPostsTable.id, { onDelete: "cascade" }),
+  authorMemberId: integer("author_member_id")
+    .notNull()
+    .references(() => communityMembersTable.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const workshopsTable = pgTable("workshops", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  provider: text("provider").notNull(),
+  format: text("format").notNull().default("online"),
+  city: text("city"),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  selfPaced: boolean("self_paced").notNull().default(true),
+  url: text("url").notNull(),
+  description: text("description").notNull(),
+  postedByMemberId: integer("posted_by_member_id").references(() => communityMembersTable.id, {
+    onDelete: "set null",
+  }),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type HelpOffer = typeof helpOffersTable.$inferSelect;
 export type NotificationItem = typeof notificationsTable.$inferSelect;
 export type Engagement = typeof engagementsTable.$inferSelect;
@@ -202,3 +318,10 @@ export type EngagementMeeting = typeof engagementMeetingsTable.$inferSelect;
 export type EngagementUpdate = typeof engagementUpdatesTable.$inferSelect;
 export type ActivityEvent = typeof activityEventsTable.$inferSelect;
 export type CaseStudy = typeof caseStudiesTable.$inferSelect;
+export type Organization = typeof organizationsTable.$inferSelect;
+export type OrgTeamMember = typeof orgTeamMembersTable.$inferSelect;
+export type VolunteerRole = typeof volunteerRolesTable.$inferSelect;
+export type VolunteerApplication = typeof volunteerApplicationsTable.$inferSelect;
+export type FeedPost = typeof feedPostsTable.$inferSelect;
+export type FeedReply = typeof feedRepliesTable.$inferSelect;
+export type Workshop = typeof workshopsTable.$inferSelect;

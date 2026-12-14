@@ -136,11 +136,28 @@ router.post("/help-offers", async (req, res): Promise<void> => {
   let ownerMemberId = target.ownerMemberId;
 
   if (direction === "invite") {
-    if (target.ownerMemberId !== member.id && !isJudge) {
-      res.status(403).json({ error: "Only the project owner can invite experts to help." });
+    // Allow project owner, judge, OR an accepted engagement lead on this project to invite experts to the team
+    let isAcceptedLead = false;
+    if (target.ownerMemberId !== member.id && !isJudge && parsed.data.targetType === "project") {
+      const [leadEng] = await db
+        .select({ id: engagementsTable.id })
+        .from(engagementsTable)
+        .where(
+          and(
+            eq(engagementsTable.targetType, "project"),
+            eq(engagementsTable.targetId, parsed.data.targetId),
+            eq(engagementsTable.helperMemberId, member.id),
+          ),
+        )
+        .limit(1);
+      isAcceptedLead = Boolean(leadEng);
+    }
+
+    if (target.ownerMemberId !== member.id && !isJudge && !isAcceptedLead) {
+      res.status(403).json({ error: "Only the project owner or accepted project lead can invite experts to help." });
       return;
     }
-    ownerMemberId = target.ownerMemberId;
+    ownerMemberId = isAcceptedLead ? member.id : target.ownerMemberId;
     if (parsed.data.helperMemberId) {
       helperMemberId = parsed.data.helperMemberId;
     } else if (parsed.data.expertId) {

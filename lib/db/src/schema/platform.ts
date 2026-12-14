@@ -29,6 +29,7 @@ export const problemsTable = pgTable("community_problems", {
   country: text("country"),
   meetingPreference: text("meeting_preference"),
   timelineUrgency: text("timeline_urgency"),
+  organizationId: integer("organization_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -74,6 +75,7 @@ export const projectsTable = pgTable("community_projects", {
   country: text("country"),
   meetingPreference: text("meeting_preference"),
   timelineUrgency: text("timeline_urgency"),
+  organizationId: integer("organization_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

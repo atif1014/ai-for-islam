@@ -3,6 +3,7 @@ import type { Expert } from "@workspace/db";
 import {
   deterministicRecommendExperts,
   inferProblemCategory,
+  recommendClosestMatches,
 } from "../src/lib/platform-ai";
 
 function makeExpert(
@@ -12,6 +13,8 @@ function makeExpert(
   category: string,
   skills: string[],
   pledgedHours: number,
+  city = "Global",
+  country = "Global",
 ): Expert {
   return {
     id,
@@ -21,7 +24,9 @@ function makeExpert(
     profession,
     skills,
     languages: ["English"],
-    location: "Global",
+    location: city === "Global" ? "Global" : `${city}, ${country}`,
+    city: city === "Global" ? null : city,
+    country: country === "Global" ? null : country,
     timezone: "UTC",
     availability: "Weekends",
     pledgedHours,
@@ -30,6 +35,9 @@ function makeExpert(
     linkedinUrl: null,
     websiteUrl: null,
     contactEmail: null,
+    organization: null,
+    yearsExperience: null,
+    meetingPreference: "either",
     isDemo: false,
     createdAt: new Date(),
   };
@@ -41,7 +49,7 @@ const seededExperts: Expert[] = [
   makeExpert(3, "Dr. Safiya Malik", "Family physician", "Health & Medicine", ["Primary care", "Health education", "Youth mentorship", "Public health"], 8),
   makeExpert(4, "Omar El-Sayed", "Nonprofit finance director", "Business & Finance", ["Bookkeeping", "Financial planning", "Grant budgets", "QuickBooks"], 6),
   makeExpert(5, "Maryam Chowdhury", "Secondary school teacher", "Education & Mentorship", ["Curriculum design", "Tutoring", "Youth development", "Public speaking"], 10),
-  makeExpert(6, "Zainab Ahmed", "Employment lawyer", "Legal & Advocacy", ["Contract review", "Employment law", "Policy writing", "Legal research"], 5),
+  makeExpert(6, "Sarah Mohammed", "Legal assistant & paralegal with AI skills", "Legal & Advocacy", ["Tenancy law", "Contract review", "Plain-language summaries", "Prompt design", "Legal research"], 5, "Toronto", "Canada"),
   makeExpert(7, "Bilal Mahmood", "Cybersecurity engineer", "Design & Technology", ["Security reviews", "Cloud infrastructure", "Privacy", "Risk assessment"], 8),
   makeExpert(8, "Dr. Layla Hassan", "Clinical psychologist", "Health & Medicine", ["Youth wellbeing", "Trauma-informed care", "Workshop design", "Counselling"], 6),
   makeExpert(9, "Hamza Siddiqui", "Brand strategist", "Communications & Media", ["Brand identity", "Copywriting", "Campaigns", "Social media"], 7),
@@ -77,8 +85,8 @@ const tenancyRanked = deterministicRecommendExperts(
   tenancyCategory,
 );
 printRanks("(a) Tenancy / eviction dispute", tenancyCategory, tenancyRanked);
-assert.equal(tenancyRanked[0].profession, "Employment lawyer", "Employment lawyer must be rank 1 for tenancy dispute");
-assert.ok(tenancyRanked[0].score > tenancyRanked[1].score + 20, "Lawyer should lead clearly over non-legal experts");
+assert.equal(tenancyRanked[0].name, "Sarah Mohammed", "Sarah Mohammed must be rank 1 for tenancy dispute");
+assert.ok(tenancyRanked[0].score > tenancyRanked[1].score + 20, "Legal expert should lead clearly over non-legal experts");
 
 // (b) Mental health / anxiety, stress, burnout, counselling
 const mentalText = "Youth in our masjid are struggling with anxiety, stress and burnout and need counselling";
@@ -143,4 +151,23 @@ assert.match(
   "Finance expert must be rank 1 for accounting/zakat budgeting",
 );
 
-console.log("\nAll 4 expert-ranking assertions passed!");
+// (e) TMO Main Need: Newcomer Tenancy Help & AI FAQ Assistant (Toronto, either)
+const tmoMatches = recommendClosestMatches(
+  seededExperts,
+  "Legal & Advocacy Newcomer Tenancy Help & AI FAQ Assistant newcomer families need help understanding tenancy and legal letters plus an AI FAQ assistant",
+  ["Tenancy law", "Contract review", "Plain-language summaries", "Prompt design", "Legal"],
+  {
+    problemCategory: "Legal & Advocacy",
+    projectCity: "Toronto",
+    projectCountry: "Canada",
+    meetingPreference: "either",
+    limit: 4,
+  },
+);
+console.log("\n=== (e) TMO Main Need: Newcomer Tenancy Help & AI FAQ Assistant (Toronto) ===");
+tmoMatches.forEach((m, idx) => {
+  console.log(`  #${idx + 1}: ${m.name} — ${m.profession} [score ${m.score}, ${m.modeLabel}] | ${m.whyMatch.join("; ")}`);
+});
+assert.equal(tmoMatches[0].name, "Sarah Mohammed", "Sarah Mohammed must rank #1 in Closest matches for TMO main need");
+
+console.log("\nAll 5 expert-ranking assertions passed!");

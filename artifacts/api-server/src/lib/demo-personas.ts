@@ -13,6 +13,8 @@ import {
   mentorshipApplicationsTable,
   mentorshipCirclesTable,
   notificationsTable,
+  organizationsTable,
+  orgTeamMembersTable,
   problemsTable,
   problemSolversTable,
   projectMembersTable,
@@ -21,7 +23,7 @@ import {
 import { clerkClient, DEMO_EMAIL, DEMO_PASSWORD } from "./community-seed";
 import { logger } from "./logger";
 
-export type DemoPersonaKey = "judge" | "lead" | "expert" | "student";
+export type DemoPersonaKey = "judge" | "org" | "expert" | "developer" | "student";
 
 export interface DemoPersonaConfig {
   key: DemoPersonaKey;
@@ -31,6 +33,8 @@ export interface DemoPersonaConfig {
   lastName: string;
   fullName: string;
   roleLabel: string;
+  memberRole: "organization" | "expert" | "student" | null;
+  landingPath: string;
 }
 
 export const DEMO_PERSONAS: Record<DemoPersonaKey, DemoPersonaConfig> = {
@@ -42,24 +46,41 @@ export const DEMO_PERSONAS: Record<DemoPersonaKey, DemoPersonaConfig> = {
     lastName: "Rahman",
     fullName: "Amina Rahman",
     roleLabel: "Demo · Judge",
+    memberRole: "expert",
+    landingPath: "/dashboard",
   },
-  lead: {
-    key: "lead",
-    email: "lead.demo@aiforislam.com",
+  org: {
+    key: "org",
+    email: "org.demo@aiforislam.com",
     password: DEMO_PASSWORD,
-    firstName: "Sara",
-    lastName: "Ahmed",
-    fullName: "Sara Ahmed",
-    roleLabel: "Demo · Project Lead",
+    firstName: "Omar",
+    lastName: "Siddiqui",
+    fullName: "Omar Siddiqui",
+    roleLabel: "Demo · Organization (TMO)",
+    memberRole: "organization",
+    landingPath: "/org",
   },
   expert: {
     key: "expert",
     email: "expert.demo@aiforislam.com",
     password: DEMO_PASSWORD,
-    firstName: "Zainab",
-    lastName: "Ahmed",
-    fullName: "Zainab Ahmed",
-    roleLabel: "Demo · Expert Helper",
+    firstName: "Sarah",
+    lastName: "Mohammed",
+    fullName: "Sarah Mohammed",
+    roleLabel: "Demo · Expert (Sarah Mohammed)",
+    memberRole: "expert",
+    landingPath: "/expert",
+  },
+  developer: {
+    key: "developer",
+    email: "developer.demo@aiforislam.com",
+    password: DEMO_PASSWORD,
+    firstName: "Ahmed",
+    lastName: "Hassan",
+    fullName: "Ahmed Hassan",
+    roleLabel: "Demo · Developer (Ahmed Hassan)",
+    memberRole: "expert",
+    landingPath: "/expert",
   },
   student: {
     key: "student",
@@ -68,9 +89,19 @@ export const DEMO_PERSONAS: Record<DemoPersonaKey, DemoPersonaConfig> = {
     firstName: "Yusuf",
     lastName: "Ali",
     fullName: "Yusuf Ali",
-    roleLabel: "Demo · Student",
+    roleLabel: "Demo · Student (Yusuf Ali)",
+    memberRole: "student",
+    landingPath: "/community",
   },
 };
+
+export function resolveDemoPersonaKey(raw: unknown): DemoPersonaKey | null {
+  if (raw === undefined || raw === null || raw === "") return "judge";
+  if (typeof raw !== "string") return null;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "lead") return "org";
+  return normalized in DEMO_PERSONAS ? (normalized as DemoPersonaKey) : null;
+}
 
 const SEEDED_SUPPORT_MEMBERS = [
   {
@@ -249,6 +280,115 @@ async function ensureCollaborationTables(): Promise<void> {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS role TEXT`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS school_or_msa TEXT`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS field_of_study TEXT`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS interests TEXT[]`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS city TEXT`);
+  await db.execute(sql`ALTER TABLE community_members ADD COLUMN IF NOT EXISTS country TEXT`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS organization TEXT`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS years_experience INTEGER`);
+  await db.execute(sql`ALTER TABLE community_experts ADD COLUMN IF NOT EXISTS meeting_preference TEXT`);
+  await db.execute(sql`ALTER TABLE community_projects ADD COLUMN IF NOT EXISTS organization_id INTEGER`);
+  await db.execute(sql`ALTER TABLE community_problems ADD COLUMN IF NOT EXISTS organization_id INTEGER`);
+  await db.execute(sql`ALTER TABLE ai_tools ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS organizations (
+      id SERIAL PRIMARY KEY,
+      owner_member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      org_type TEXT NOT NULL DEFAULT 'community_centre',
+      city TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      website TEXT,
+      lead_name TEXT NOT NULL DEFAULT '',
+      lead_role TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS org_team_members (
+      id SERIAL PRIMARY KEY,
+      organization_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT '',
+      email TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS volunteer_roles (
+      id SERIAL PRIMARY KEY,
+      project_id INTEGER NOT NULL REFERENCES community_projects(id) ON DELETE CASCADE,
+      posted_by_member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      skills TEXT[] NOT NULL DEFAULT '{}',
+      hours_per_week INTEGER NOT NULL DEFAULT 2,
+      format TEXT NOT NULL DEFAULT 'online',
+      city TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS volunteer_applications (
+      id SERIAL PRIMARY KEY,
+      role_id INTEGER NOT NULL REFERENCES volunteer_roles(id) ON DELETE CASCADE,
+      applicant_member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      decided_at TIMESTAMPTZ
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS feed_posts (
+      id SERIAL PRIMARY KEY,
+      author_member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS feed_likes (
+      id SERIAL PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+      member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(post_id, member_id)
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS feed_replies (
+      id SERIAL PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+      author_member_id INTEGER NOT NULL REFERENCES community_members(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS workshops (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      format TEXT NOT NULL DEFAULT 'online',
+      city TEXT,
+      starts_at TIMESTAMPTZ,
+      self_paced BOOLEAN NOT NULL DEFAULT TRUE,
+      url TEXT NOT NULL,
+      description TEXT NOT NULL,
+      posted_by_member_id INTEGER REFERENCES community_members(id) ON DELETE SET NULL,
+      is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
 }
 
 async function backfillExpertCitiesAndCountries(): Promise<void> {
@@ -314,18 +454,33 @@ const PROJECT_BRIEF_BACKFILL: Record<
     timelineUrgency: "flexible",
   },
   "proj-03-legal-aid-ai": {
-    problemSummary: "Newcomer tenants and immigrant families receive dense English legal notices and miss filing deadlines before reaching an attorney.",
-    affectedCommunity: "Newcomer and refugee Muslim families in Toronto and surrounding boroughs",
-    peopleAffectedEstimate: 850,
+    problemSummary: "Around 120 newcomer families at our centre receive dense tenancy and legal letters in English and need plain-language guidance plus an AI-powered FAQ assistant for recurring questions.",
+    affectedCommunity: "Newcomer Muslim families served by Toronto Muslim Organization (TMO · Demo data)",
+    peopleAffectedEstimate: 120,
     currentStatus: "started",
-    triedBefore: "Volunteers translated letters manually in Google Docs, but legal nuance was easy to miss and response took 6+ days.",
-    helpSkills: ["Legal", "Technology & Design", "Finance & Zakat"],
-    hoursPerWeek: 3,
-    communityBenefit: "Families understand deadlines in Arabic, Urdu, or English the same day and arrive prepared for pro-bono counsel.",
+    triedBefore: "Staff translated letters manually in Google Docs, but legal nuance was easy to miss and families waited over a week for replies.",
+    helpSkills: ["Tenancy law", "Contract review", "Plain-language summaries", "Prompt design", "Legal"],
+    hoursPerWeek: 5,
+    communityBenefit: "Families understand tenancy and legal notices in plain language the same day and get instant answers to common centre FAQs.",
     city: "Toronto",
     region: "Ontario",
     country: "Canada",
     meetingPreference: "either",
+    timelineUrgency: "within 6 weeks",
+  },
+  "proj-tmo-youth-ai-saturdays": {
+    problemSummary: "Muslim teens at our community centre want hands-on AI literacy beyond passive homework use, and we need an AI educator and volunteers to run weekly Saturday sessions.",
+    affectedCommunity: "Muslim youth (ages 13–18) at Toronto Muslim Organization (TMO · Demo data)",
+    peopleAffectedEstimate: 45,
+    currentStatus: "idea",
+    triedBefore: "One-off weekend talks sparked interest, but without a 6-week project curriculum teens struggled to keep building.",
+    helpSkills: ["AI literacy", "Education", "Python", "Youth mentorship"],
+    hoursPerWeek: 3,
+    communityBenefit: "Equips 45 local teens with practical, ethical AI builder skills and real portfolio projects.",
+    city: "Toronto",
+    region: "Ontario",
+    country: "Canada",
+    meetingPreference: "in_person",
     timelineUrgency: "within 1 month",
   },
   "proj-04-masjid-energy": {
@@ -711,6 +866,7 @@ async function upsertMemberByEmail(params: {
           email: params.email,
           name: params.name,
           isDemo: params.isDemo,
+          ...(params.role ? { role: params.role } : {}),
         })
         .where(eq(communityMembersTable.id, byClerk.id))
         .returning();
@@ -725,6 +881,7 @@ async function upsertMemberByEmail(params: {
           clerkId: params.clerkId,
           name: params.name,
           isDemo: params.isDemo,
+          ...(params.role ? { role: params.role } : {}),
         })
         .where(eq(communityMembersTable.id, byEmail.id))
         .returning();
@@ -738,10 +895,16 @@ async function upsertMemberByEmail(params: {
         email: params.email,
         name: params.name,
         isDemo: params.isDemo,
+        role: params.role ?? null,
       })
       .onConflictDoUpdate({
         target: communityMembersTable.clerkId,
-        set: { email: params.email, name: params.name, isDemo: params.isDemo },
+        set: {
+          email: params.email,
+          name: params.name,
+          isDemo: params.isDemo,
+          ...(params.role ? { role: params.role } : {}),
+        },
       })
       .returning();
     return inserted;
@@ -812,6 +975,7 @@ export async function ensureDemoPersonaClerkUser(key: DemoPersonaKey): Promise<{
       email: config.email,
       name: config.fullName,
       isDemo: true,
+      role: config.memberRole,
     });
   } catch (dbErr) {
     logger.error(
@@ -821,14 +985,96 @@ export async function ensureDemoPersonaClerkUser(key: DemoPersonaKey): Promise<{
     throw dbErr;
   }
 
+  await syncDemoPersonaProfile(key, member.id);
+
+  return { clerkUserId: user.id, member };
+}
+
+async function syncDemoPersonaProfile(key: DemoPersonaKey, memberId: number): Promise<void> {
   if (key === "expert") {
     await db
       .update(expertsTable)
-      .set({ memberId: member.id, isDemo: true })
+      .set({
+        memberId,
+        name: "Sarah Mohammed",
+        profession: "Legal assistant & paralegal with AI skills",
+        skills: [
+          "Tenancy law",
+          "Contract review",
+          "Plain-language summaries",
+          "Prompt design",
+          "Legal research",
+        ],
+        languages: ["English", "Arabic"],
+        location: "Toronto, Canada",
+        city: "Toronto",
+        country: "Canada",
+        timezone: "America/Toronto",
+        availability: "Online or in person, 5 hrs/week",
+        pledgedHours: 5,
+        meetingPreference: "either",
+        yearsExperience: 6,
+        organization: "Community Legal Clinic (Demo)",
+        bio: "Muslim legal assistant and paralegal in Toronto with AI skills in tenancy & contract document review, plain-language summaries, and prompt design for community legal triage.",
+        category: "Legal & Advocacy",
+        isDemo: true,
+      })
       .where(eq(expertsTable.seedKey, "expert-06"));
-  }
+  } else if (key === "developer") {
+    const [existingDev] = await db
+      .select()
+      .from(expertsTable)
+      .where(eq(expertsTable.seedKey, "expert-demo-dev"))
+      .limit(1);
 
-  return { clerkUserId: user.id, member };
+    const devValues = {
+      memberId,
+      seedKey: "expert-demo-dev",
+      name: "Ahmed Hassan",
+      profession: "Full-stack developer (React, Node, LLM apps)",
+      skills: ["React", "Node.js", "LLM apps", "TypeScript", "AI chatbots"],
+      languages: ["English", "Arabic"],
+      location: "Mississauga, Canada",
+      city: "Mississauga",
+      country: "Canada",
+      timezone: "America/Toronto",
+      availability: "Online, weeknights & weekends",
+      pledgedHours: 6,
+      meetingPreference: "online",
+      yearsExperience: 5,
+      organization: "Independent Builder (Demo)",
+      bio: "Full-stack developer in Mississauga building accessible React, Node.js, and LLM applications for Muslim community centres and nonprofits.",
+      category: "Design & Technology",
+      isDemo: true,
+    };
+
+    if (existingDev) {
+      await db.update(expertsTable).set(devValues).where(eq(expertsTable.id, existingDev.id));
+    } else {
+      await db.insert(expertsTable).values(devValues).onConflictDoNothing();
+    }
+  } else if (key === "student") {
+    await db
+      .update(communityMembersTable)
+      .set({
+        role: "student",
+        schoolOrMsa: "University MSA",
+        fieldOfStudy: "Computer Science",
+        interests: ["AI", "Community tech", "Web development"],
+        city: "Toronto",
+        country: "Canada",
+      })
+      .where(eq(communityMembersTable.id, memberId));
+  } else if (key === "org") {
+    await db
+      .update(communityMembersTable)
+      .set({
+        role: "organization",
+        city: "Toronto",
+        country: "Canada",
+      })
+      .where(eq(communityMembersTable.id, memberId));
+  }
 }
 
 async function ensureAllDemoAndSupportMembers() {
@@ -849,13 +1095,9 @@ async function ensureAllDemoAndSupportMembers() {
         email: config.email,
         name: config.fullName,
         isDemo: true,
+        role: config.memberRole,
       });
-      if (key === "expert") {
-        await db
-          .update(expertsTable)
-          .set({ memberId: personaMembers[key].id, isDemo: true })
-          .where(eq(expertsTable.seedKey, "expert-06"));
-      }
+      await syncDemoPersonaProfile(key, personaMembers[key].id);
     }
   }
 
@@ -877,18 +1119,158 @@ async function ensureAllDemoAndSupportMembers() {
   return { personaMembers, supportMembers };
 }
 
-async function ensureLeadProjectsAndOwnership(leadMemberId: number) {
+async function ensureDemoOrganizationAndProjects(orgMemberId: number): Promise<number> {
+  // Ensure TMO demo organization (labeled Demo data)
+  const [existingOrg] = await db
+    .select()
+    .from(organizationsTable)
+    .where(eq(organizationsTable.ownerMemberId, orgMemberId))
+    .limit(1);
+
+  let orgId: number;
+  if (existingOrg) {
+    await db
+      .update(organizationsTable)
+      .set({
+        name: "Toronto Muslim Organization (TMO)",
+        orgType: "community_centre",
+        city: "Toronto",
+        country: "Canada",
+        leadName: "Omar Siddiqui",
+        leadRole: "Community Programs Lead",
+        description:
+          "Demo data — Fictional Toronto community centre supporting newcomer families, youth AI education, and volunteer programs.",
+        isDemo: true,
+      })
+      .where(eq(organizationsTable.id, existingOrg.id));
+    orgId = existingOrg.id;
+  } else {
+    const [created] = await db
+      .insert(organizationsTable)
+      .values({
+        ownerMemberId: orgMemberId,
+        name: "Toronto Muslim Organization (TMO)",
+        orgType: "community_centre",
+        city: "Toronto",
+        country: "Canada",
+        leadName: "Omar Siddiqui",
+        leadRole: "Community Programs Lead",
+        description:
+          "Demo data — Fictional Toronto community centre supporting newcomer families, youth AI education, and volunteer programs.",
+        isDemo: true,
+      })
+      .returning();
+    orgId = created.id;
+  }
+
+  // Restore TMO team members
+  await db.delete(orgTeamMembersTable).where(eq(orgTeamMembersTable.organizationId, orgId));
+  await db.insert(orgTeamMembersTable).values([
+    { organizationId: orgId, name: "Fatima Khan", role: "Volunteer Coordinator", email: null },
+    { organizationId: orgId, name: "Bilal Rahman", role: "Operations", email: null },
+    { organizationId: orgId, name: "Hiba Yusuf", role: "Youth Programs", email: null },
+  ]);
+
+  // Remap proj-03-legal-aid-ai to TMO main need
+  await db
+    .update(projectsTable)
+    .set({
+      memberId: orgMemberId,
+      organizationId: orgId,
+      title: "Newcomer Tenancy Help & AI FAQ Assistant",
+      tagline:
+        "Plain-language tenancy & legal letter help plus an AI-powered FAQ assistant for ~120 newcomer families (Demo data).",
+      problemSolved:
+        "Newcomer families at Toronto Muslim Organization (TMO · Demo data) receive dense English tenancy and legal letters and need plain-language triage plus an AI FAQ assistant for common centre questions.",
+      teamName: "Toronto Muslim Organization (TMO) · Demo data",
+      teamMembers: ["Omar Siddiqui", "Fatima Khan", "Bilal Rahman"],
+      currentMilestone:
+        "Reviewing sample tenancy notices and scoping the multilingual AI FAQ assistant with legal & engineering helpers.",
+      techStack: ["TypeScript", "LLM Prompt Design", "PostgreSQL", "Plain-language RAG"],
+      needs: ["Tenancy law", "Contract review", "Plain-language summaries", "Prompt design"],
+      category: "Legal & Advocacy",
+      problemSummary:
+        "Around 120 newcomer families at our centre receive dense tenancy and legal letters in English and need plain-language guidance plus an AI-powered FAQ assistant for recurring questions.",
+      affectedCommunity: "Newcomer Muslim families served by Toronto Muslim Organization (TMO · Demo data)",
+      peopleAffectedEstimate: 120,
+      currentStatus: "started",
+      triedBefore:
+        "Staff translated letters manually in Google Docs, but legal nuance was easy to miss and families waited over a week for replies.",
+      helpSkills: ["Tenancy law", "Contract review", "Plain-language summaries", "Prompt design", "Legal"],
+      hoursPerWeek: 5,
+      communityBenefit:
+        "Families understand tenancy and legal notices in plain language the same day and get instant answers to common centre FAQs.",
+      city: "Toronto",
+      region: "Ontario",
+      country: "Canada",
+      meetingPreference: "either",
+      timelineUrgency: "within 6 weeks",
+      status: "active",
+      progress: 40,
+    })
+    .where(eq(projectsTable.seedKey, "proj-03-legal-aid-ai"));
+
+  // Ensure TMO's 2nd project: Youth AI Skills Saturdays (Open, no engagement yet)
+  const [existingYouth] = await db
+    .select()
+    .from(projectsTable)
+    .where(eq(projectsTable.seedKey, "proj-tmo-youth-ai-saturdays"))
+    .limit(1);
+
+  const youthValues = {
+    seedKey: "proj-tmo-youth-ai-saturdays",
+    memberId: orgMemberId,
+    organizationId: orgId,
+    title: "Youth AI Skills Saturdays",
+    tagline:
+      "Weekly hands-on AI literacy sessions for Muslim teens at the community centre (Demo data).",
+    problemSolved:
+      "Muslim teens at Toronto Muslim Organization (TMO · Demo data) want practical AI builder workshops rather than passive homework shortcuts, and the centre needs an AI educator and volunteers.",
+    teamName: "Toronto Muslim Organization (TMO) · Demo data",
+    teamMembers: ["Omar Siddiqui", "Hiba Yusuf"],
+    currentMilestone: "Recruiting a lead AI educator and 3 Saturday volunteers for the 6-week spring cohort.",
+    techStack: ["Python", "Prompt Design", "AI Literacy"],
+    progress: 15,
+    needs: ["AI educator", "Python", "Youth mentorship", "Volunteers"],
+    category: "Education & Mentorship",
+    followersCount: 19,
+    status: "active",
+    problemSummary:
+      "Muslim teens at our community centre want hands-on AI literacy beyond passive homework use, and we need an AI educator and volunteers to run weekly Saturday sessions.",
+    affectedCommunity: "Muslim youth (ages 13–18) at Toronto Muslim Organization (TMO · Demo data)",
+    peopleAffectedEstimate: 45,
+    currentStatus: "idea",
+    triedBefore:
+      "One-off weekend talks sparked interest, but without a 6-week project curriculum teens struggled to keep building.",
+    helpSkills: ["AI literacy", "Education", "Python", "Youth mentorship"],
+    hoursPerWeek: 3,
+    communityBenefit:
+      "Equips 45 local teens with practical, ethical AI builder skills and real portfolio projects.",
+    city: "Toronto",
+    region: "Ontario",
+    country: "Canada",
+    meetingPreference: "in_person",
+    timelineUrgency: "within 1 month",
+  };
+
+  if (existingYouth) {
+    await db.update(projectsTable).set(youthValues).where(eq(projectsTable.id, existingYouth.id));
+  } else {
+    await db.insert(projectsTable).values(youthValues).onConflictDoNothing({ target: projectsTable.seedKey });
+  }
+
+  // Keep SalamDesk seeded project alive (owned by judge so Sarah's prior history sits cleanly on another project)
   await db
     .insert(projectsTable)
     .values({
       seedKey: "proj-09-masjid-newcomer-bot",
-      memberId: leadMemberId,
+      memberId: orgMemberId,
       title: "SalamDesk — Masjid Newcomer-Help AI Chatbot",
       tagline: "Multilingual AI welcome desk answering newcomer questions on prayer times, ESL, housing, and masjid services.",
       problemSolved:
         "Newcomer families arriving at local masjids struggle to find accurate info on halal groceries, ESL classes, clinic hours, and volunteer support in Arabic, Urdu, or Somali.",
       teamName: "Masjid Welcome Lab",
-      teamMembers: ["Sara Ahmed", "Bilal Mansoor"],
+      teamMembers: ["Omar Siddiqui", "Bilal Mansoor"],
       currentMilestone: "Testing WhatsApp & web welcome flows in English, Arabic, and Urdu with 2 suburban masjids.",
       techStack: ["TypeScript", "RAG Pipeline", "PostgreSQL", "WhatsApp Cloud API"],
       progress: 45,
@@ -901,26 +1283,28 @@ async function ensureLeadProjectsAndOwnership(leadMemberId: number) {
 
   await db
     .update(projectsTable)
-    .set({ memberId: leadMemberId })
-    .where(inArray(projectsTable.seedKey, ["proj-03-legal-aid-ai", "proj-09-masjid-newcomer-bot"]));
+    .set({ teamMembers: ["Omar Siddiqui", "Bilal Mansoor"] })
+    .where(eq(projectsTable.seedKey, "proj-09-masjid-newcomer-bot"));
 
   await db
     .update(problemsTable)
-    .set({ memberId: leadMemberId })
+    .set({ memberId: orgMemberId, organizationId: orgId })
     .where(eq(problemsTable.seedKey, "prob-03-immigration-aid"));
+
+  return orgId;
 }
 
 async function applyDemoPersonaActivitySeed(): Promise<void> {
   const { personaMembers, supportMembers } = await ensureAllDemoAndSupportMembers();
   const judge = personaMembers.judge;
-  const lead = personaMembers.lead;
+  const lead = personaMembers.org;
   const expert = personaMembers.expert;
   const student = personaMembers.student;
   const yusufKhan = supportMembers["expert-02"];
   const omarElSayed = supportMembers["expert-04"];
   const laylaHassan = supportMembers["expert-08"];
 
-  await ensureLeadProjectsAndOwnership(lead.id);
+  await ensureDemoOrganizationAndProjects(lead.id);
   await backfillExpertCitiesAndCountries();
   await backfillProjectAndProblemBriefs();
 
@@ -964,7 +1348,23 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
 
   const offersToInsert: Array<typeof helpOffersTable.$inferInsert> = [];
 
-  // 3 PENDING offers waiting for Demo Project Lead (Sara Ahmed)
+  // TMO has sent a PENDING INVITE to Sarah Mohammed (top match) on Newcomer Tenancy Help & AI FAQ Assistant
+  if (mizan) {
+    offersToInsert.push({
+      targetType: "project",
+      targetId: mizan.id,
+      helperMemberId: expert.id,
+      ownerMemberId: lead.id,
+      direction: "invite",
+      message:
+        "Salaam Sarah — TMO (Demo data) saw your top match on our Newcomer Tenancy Help & AI FAQ Assistant brief. Would you lead our legal triage & prompt design?",
+      skills: "Tenancy law, Contract review, Plain-language summaries, Prompt design",
+      hoursPerWeek: 5,
+      status: "pending",
+    });
+  }
+
+  // Pending offers waiting for TMO (Omar Siddiqui)
   if (salamDesk && yusufKhan) {
     offersToInsert.push({
       targetType: "project",
@@ -1380,7 +1780,7 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
         mainIssue:
           "Masjid food pantries operated independently with no shared live inventory or standardized volunteer privacy guidelines, creating duplicate trips for families and burnout for coordinators.",
         approach:
-          "The team paired a lightweight SMS inventory check-in with an OpenStreetMap halal pantry locator, while Zainab Ahmed drafted a one-page volunteer privacy and food-safety agreement that 14 masjid boards approved in two weeks.",
+          "The team paired a lightweight SMS inventory check-in with an OpenStreetMap halal pantry locator, while Sarah Mohammed drafted a one-page volunteer privacy and food-safety agreement that 14 masjid boards approved in two weeks.",
         toolsUsed: ["ChatGPT", "Claude", "Cursor", "PostGIS", "Twilio SMS", "OpenStreetMap"],
         outcome:
           "Launched live neighborhood pantry availability across 14 partner masjids with weekly SMS restock alerts in English, Arabic, and Urdu, reducing wasted family trips by over half during the Ramadan pilot.",
@@ -1388,7 +1788,7 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
           "SMS updates beat complex admin dashboards for busy pantry volunteers; plain-language legal templates removed board hesitation far faster than formal multi-page contracts.",
         communityImpact:
           "Over 2,400 local residents gained reliable access to halal pantry hours and surplus iftar rescues within 15 minutes of home.",
-        teamSummary: "Amina Rahman (Product Lead), Aisha Al-Sadiq (Operations), Tariq Ziad (GIS), Zainab Ahmed (Legal Policy Contributor).",
+        teamSummary: "Amina Rahman (Product Lead), Aisha Al-Sadiq (Operations), Tariq Ziad (GIS), Sarah Mohammed (Legal Policy Contributor).",
         timelineSummary: "Completed over 4 weeks across 3 team sessions, moving from pilot brief to 14 live masjid listings.",
         isDemo: true,
         publishedAt: threeDaysAgo,
@@ -1437,10 +1837,10 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
   if (mizan) {
     publicEvents.push({
       type: "offer_created",
-      actorMemberId: omarElSayed?.id ?? null,
+      actorMemberId: lead.id,
       targetType: "project",
       targetId: mizan.id,
-      message: "Omar El-Sayed offered help on Mizan — AI Legal-Aid Assistant for Immigrants & Tenants",
+      message: "Toronto Muslim Organization (TMO · Demo) invited Sarah Mohammed to lead Newcomer Tenancy Help & AI FAQ Assistant",
       isPublic: true,
       createdAt: sixHoursAgo,
     });
@@ -1449,7 +1849,7 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
       actorMemberId: lead.id,
       targetType: "project",
       targetId: mizan.id,
-      message: "Mizan — AI Legal-Aid Assistant for Immigrants & Tenants matched with Yusuf Khan",
+      message: "Newcomer Tenancy Help & AI FAQ Assistant matched with Yusuf Khan",
       isPublic: true,
       createdAt: threeDaysAgo,
     });
@@ -1460,7 +1860,7 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
       actorMemberId: lead.id,
       targetType: "project",
       targetId: salamDesk.id,
-      message: "SalamDesk — Masjid Newcomer-Help AI Chatbot matched with Zainab Ahmed",
+      message: "SalamDesk — Masjid Newcomer-Help AI Chatbot matched with Sarah Mohammed",
       isPublic: true,
       createdAt: threeDaysAgo,
     });
@@ -1541,12 +1941,22 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
       read: false,
     });
   }
+  if (mizan) {
+    notifs.push({
+      memberId: expert.id,
+      kind: "invite_received",
+      title: `Toronto Muslim Organization (TMO) invited you to ${mizan.title}`,
+      body: "Omar Siddiqui invited you as the #1 match for tenancy review & AI FAQ prompt design.",
+      link: "/requests",
+      read: false,
+    });
+  }
   if (salamDesk) {
     notifs.push({
       memberId: expert.id,
       kind: "offer_accepted",
       title: `Your offer to help ${salamDesk.title} was accepted`,
-      body: "Sara Ahmed accepted your offer. View your active engagement in Tracker.",
+      body: "Omar Siddiqui (TMO) accepted your offer. View your active engagement in Tracker.",
       link: "/tracker",
       read: false,
     });
@@ -1566,7 +1976,7 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
       memberId: judge.id,
       kind: "offer_received",
       title: `New help offer on ${amanahWatch.title}`,
-      body: "Zainab Ahmed (Employment lawyer) offered legal intake review.",
+      body: "Sarah Mohammed (Legal assistant & paralegal) offered legal intake review.",
       link: "/requests",
       read: false,
     });
@@ -1593,7 +2003,7 @@ export async function seedDemoPersonasInitial(): Promise<void> {
       logger.info("Initial demo personas, engagements, briefs & case studies seeded");
     } else {
       const { personaMembers } = await ensureAllDemoAndSupportMembers();
-      await ensureLeadProjectsAndOwnership(personaMembers.lead.id);
+      await ensureDemoOrganizationAndProjects(personaMembers.org.id);
     }
   } catch (err) {
     logger.error({ err }, "Failed during initial demo persona seed");
@@ -1653,8 +2063,9 @@ export async function resetDemoData(): Promise<{ resetAt: string }> {
       .delete(mentorshipApplicationsTable)
       .where(
         inArray(mentorshipApplicationsTable.memberId, [
-          personaMembers.lead.id,
+          personaMembers.org.id,
           personaMembers.expert.id,
+          personaMembers.developer.id,
           personaMembers.student.id,
         ]),
       );

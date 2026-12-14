@@ -12,13 +12,14 @@ import {
   LoaderCircle,
   MapPin,
   Milestone,
+  Search,
   Send,
   Sparkles,
   UserPlus,
   UsersRound,
   Video,
 } from 'lucide-react';
-import { useGetCommunitySession } from '@workspace/api-client-react';
+import { useGetCommunitySession, useListExperts } from '@workspace/api-client-react';
 import {
   useCreateHelpOffer,
   useEngageProject,
@@ -82,6 +83,8 @@ export function ProjectDetailPage() {
   const [showEditBrief, setShowEditBrief] = useState(false);
   const [showWriteCaseStudy, setShowWriteCaseStudy] = useState(false);
   const [invitingExpertId, setInvitingExpertId] = useState<number | null>(null);
+  const [teamInviteQuery, setTeamInviteQuery] = useState('');
+  const allExperts = useListExperts();
 
   const project = query.data;
   const engagementsQuery = useEngagements(
@@ -469,7 +472,7 @@ export function ProjectDetailPage() {
                     </div>
                     <div className="match-side">
                       <MatchScoreRing score={match.score} />
-                      {project.isOwner && (
+                      {(project.isOwner || project.isTeamMember) && (
                         <button
                           type="button"
                           className="button button-outline button-compact"
@@ -551,6 +554,86 @@ export function ProjectDetailPage() {
                 <UserPlus size={15} /> Offer help / Join team
               </button>
             </section>
+
+            {(project.isOwner || project.isTeamMember) && (
+              <section className="panel" style={{ padding: 22, marginTop: 16 }}>
+                <span className="overline overline-cyan">Build your team</span>
+                <h3 style={{ marginTop: 4, marginBottom: 8 }}>Invite experts to team</h3>
+                <label className="search-field" style={{ marginBottom: 10 }}>
+                  <Search size={14} />
+                  <input
+                    aria-label="Search experts by skill or name"
+                    placeholder="Search skill (React, LLM, legal)…"
+                    value={teamInviteQuery}
+                    onChange={(e) => setTeamInviteQuery(e.target.value)}
+                  />
+                </label>
+                <div className="contributors-list">
+                  {(allExperts.data ?? [])
+                    .filter((exp) => {
+                      const q = teamInviteQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return `${exp.name} ${exp.profession} ${exp.skills.join(' ')} ${exp.location}`
+                        .toLowerCase()
+                        .includes(q);
+                    })
+                    .slice(0, 4)
+                    .map((exp) => (
+                      <div
+                        className="contributor-row"
+                        key={`inv-exp-${exp.id}`}
+                        style={{ justifyContent: 'space-between', alignItems: 'center' }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <b style={{ fontSize: 13 }}>{exp.name}</b>
+                          <small style={{ display: 'block', color: '#9FB0D0', fontSize: 12 }}>
+                            {exp.profession}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          className="button button-outline button-compact"
+                          disabled={invitingExpertId === exp.id}
+                          onClick={() => {
+                            setInvitingExpertId(exp.id);
+                            inviteMutation.mutate(
+                              {
+                                targetType: 'project',
+                                targetId: project.id,
+                                direction: 'invite',
+                                expertId: exp.id,
+                                message: `You are invited to join the team on ${project.title}.`,
+                                skills: exp.skills.slice(0, 3).join(', '),
+                                hoursPerWeek: project.hoursPerWeek ?? 3,
+                              },
+                              {
+                                onSuccess: () => {
+                                  setInvitingExpertId(null);
+                                  toast({
+                                    title: `Invited ${exp.name} to team`,
+                                    description: 'They can accept in Requests to join the project team.',
+                                  });
+                                },
+                                onError: (err) => {
+                                  setInvitingExpertId(null);
+                                  toast({
+                                    title: 'Could not send invite',
+                                    description: err.message,
+                                    variant: 'destructive',
+                                  });
+                                },
+                              },
+                            );
+                          }}
+                        >
+                          {invitingExpertId === exp.id ? <LoaderCircle className="spin" size={12} /> : <Send size={12} />}
+                          Invite to team
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </section>
+            )}
           </aside>
         </div>
       )}

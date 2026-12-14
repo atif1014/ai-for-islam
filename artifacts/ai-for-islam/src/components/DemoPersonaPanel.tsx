@@ -3,7 +3,8 @@ import { useClerk, useUser } from '@clerk/react';
 import { useSignIn } from '@clerk/react/legacy';
 import { useLocation } from 'wouter';
 import {
-  FolderKanban,
+  Building2,
+  Code2,
   GraduationCap,
   LoaderCircle,
   RotateCcw,
@@ -14,7 +15,7 @@ import {
 import { useResetDemoData } from '@/lib/platform-api';
 import { useToast } from '@/hooks/use-toast';
 
-type PersonaKey = 'lead' | 'expert' | 'student' | 'judge';
+type PersonaKey = 'org' | 'expert' | 'developer' | 'student' | 'judge';
 
 interface PersonaCard {
   key: PersonaKey;
@@ -23,36 +24,45 @@ interface PersonaCard {
   role: string;
   email: string;
   whatToTry: string;
-  icon: typeof FolderKanban;
+  icon: typeof Building2;
   primary?: boolean;
 }
 
 const PERSONAS: PersonaCard[] = [
   {
-    key: 'lead',
-    buttonLabel: 'Sign in as Project Lead',
-    name: 'Sara Ahmed',
-    role: 'Project Lead',
-    email: 'lead.demo@aiforislam.com',
-    whatToTry: 'Open Requests to review 3 pending help offers on your AI legal-aid & masjid chatbot projects and accept a helper.',
-    icon: FolderKanban,
+    key: 'org',
+    buttonLabel: 'Organization (TMO)',
+    name: 'Toronto Muslim Organization (TMO)',
+    role: 'Demo data · Omar Siddiqui, Community Programs Lead',
+    email: 'org.demo@aiforislam.com',
+    whatToTry: 'View TMO’s 2 needs (Newcomer Tenancy Help & AI FAQ Assistant + Youth AI Skills Saturdays), see Sarah Mohammed as #1 match, and manage invites & meetings.',
+    icon: Building2,
   },
   {
     key: 'expert',
-    buttonLabel: 'Sign in as Expert Helper',
-    name: 'Zainab Ahmed',
-    role: 'Employment lawyer',
+    buttonLabel: 'Expert (Sarah Mohammed)',
+    name: 'Sarah Mohammed',
+    role: 'Legal assistant & paralegal with AI skills · Toronto',
     email: 'expert.demo@aiforislam.com',
-    whatToTry: 'Open a project, click Offer help to send a message, then check Notifications once accepted.',
+    whatToTry: 'Accept TMO’s invite, propose a meeting, invite Ahmed Hassan to the team, post a volunteer role, and track progress.',
     icon: UserCheck,
   },
   {
+    key: 'developer',
+    buttonLabel: 'Developer (Ahmed Hassan)',
+    name: 'Ahmed Hassan',
+    role: 'Full-stack developer (React, Node, LLM apps) · Mississauga',
+    email: 'developer.demo@aiforislam.com',
+    whatToTry: 'Accept team invites from project leads and help ship AI assistants and web tools.',
+    icon: Code2,
+  },
+  {
     key: 'student',
-    buttonLabel: 'Sign in as Student',
+    buttonLabel: 'Student (Yusuf Ali)',
     name: 'Yusuf Ali',
-    role: 'CS Student',
+    role: 'University MSA · Computer Science · Toronto',
     email: 'student.demo@aiforislam.com',
-    whatToTry: 'See your accepted AI mentorship circle, followed projects, and request to join another cohort.',
+    whatToTry: 'Browse the community feed and free AI workshops, and apply to open volunteer roles.',
     icon: GraduationCap,
   },
 ];
@@ -137,22 +147,22 @@ export function DemoPersonaPanel({ compact = false }: { compact?: boolean }) {
         <span className="overline overline-cyan">Guided proof-of-concept walkthrough</span>
         <ol className="demo-walkthrough-steps">
           <li>
-            <b>Expert opens a project brief</b> → click <b>Offer help</b> (skills &amp; hours prefilled).
+            <b>Sign in as Organization (TMO)</b> → open the Newcomer Tenancy need → see <b>Sarah Mohammed</b> as the top match (invite already sent).
           </li>
           <li>
-            <b>Switch to Project Lead</b> → open <b>Requests</b> → click <b>Accept</b>.
+            <b>Switch to Sarah Mohammed</b> → Accept the invite → propose a meeting (online link or in person).
           </li>
           <li>
-            <b>Propose an online meeting</b> with a link in <b>Tracker</b> → the other side confirms.
+            <b>As Sarah</b> → open the project or <b>My team</b> → invite <b>Ahmed Hassan</b> to the team and post a volunteer role.
           </li>
           <li>
-            <b>Both tick Meeting held</b> and log a short post-meeting update &amp; next step.
+            <b>Switch to Yusuf Ali</b> → browse the community feed and workshops → apply to the volunteer role.
           </li>
           <li>
-            <b>Set the outcome</b> (Continuing, Didn&apos;t work out, Referred, or Completed).
+            <b>Back as Sarah</b> → accept Yusuf → mark the meeting held, add an update, and view the <b>Tracker</b>.
           </li>
           <li>
-            <b>View a Case Study</b> on <b>/case-studies</b> or publish a new one on a completed project.
+            <b>View a finished Case Study</b> on <b>/case-studies</b>.
           </li>
         </ol>
       </div>

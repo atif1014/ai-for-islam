@@ -4,6 +4,7 @@ import {
   DEMO_PERSONAS,
   ensureDemoPersonaClerkUser,
   resetDemoData,
+  resolveDemoPersonaKey,
   type DemoPersonaKey,
 } from "../lib/demo-personas";
 import { logger } from "../lib/logger";
@@ -53,10 +54,10 @@ async function handleDemoSignIn(req: Request, res: Response, forcedPersona?: Dem
     return;
   }
 
-  const persona = forcedPersona ?? parsePersona(req.query.persona ?? req.body?.persona);
+  const persona = forcedPersona ?? resolveDemoPersonaKey(req.query.persona ?? req.body?.persona);
   if (!persona) {
     res.status(400).json({
-      error: "Unknown demo persona. Use judge, lead, expert, or student.",
+      error: "Unknown demo persona. Use org, lead, expert, developer, student, or judge.",
     });
     return;
   }
@@ -73,7 +74,9 @@ async function handleDemoSignIn(req: Request, res: Response, forcedPersona?: Dem
       persona,
       name: member.name,
       email: member.email,
+      role: member.role ?? DEMO_PERSONAS[persona].memberRole,
       roleLabel: DEMO_PERSONAS[persona].roleLabel,
+      landingPath: DEMO_PERSONAS[persona].landingPath,
     });
   } catch (err) {
     const e = err && typeof err === "object" ? (err as Record<string, unknown>) : null;
