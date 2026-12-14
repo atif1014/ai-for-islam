@@ -7,6 +7,7 @@ import resourcesRouter from "./resources";
 import collaborationRouter from "./collaboration";
 import engagementsRouter from "./engagements";
 import rolesRouter from "./roles";
+import communityPortalRouter from "./community-portal";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(resourcesRouter);
 router.use(collaborationRouter);
 router.use(engagementsRouter);
 router.use(rolesRouter);
+router.use(communityPortalRouter);
 
 export default router;

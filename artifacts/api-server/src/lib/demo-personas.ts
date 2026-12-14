@@ -9,6 +9,9 @@ import {
   engagementsTable,
   engagementUpdatesTable,
   expertsTable,
+  feedLikesTable,
+  feedPostsTable,
+  feedRepliesTable,
   helpOffersTable,
   mentorshipApplicationsTable,
   mentorshipCirclesTable,
@@ -19,6 +22,9 @@ import {
   problemSolversTable,
   projectMembersTable,
   projectsTable,
+  volunteerApplicationsTable,
+  volunteerRolesTable,
+  workshopsTable,
 } from "@workspace/db";
 import { clerkClient, DEMO_EMAIL, DEMO_PASSWORD } from "./community-seed";
 import { logger } from "./logger";
@@ -1984,6 +1990,285 @@ async function applyDemoPersonaActivitySeed(): Promise<void> {
 
   if (notifs.length > 0) {
     await db.insert(notificationsTable).values(notifs);
+  }
+
+  // ==================== TIER 4: SEED WORKSHOPS (16 REAL FREE COURSES + 2 TMO TORONTO DEMO EVENTS) ====================
+  await seedWorkshopsAndFeedAndVolunteerRoles(personaMembers, { mizan, salamDesk, barakahMap });
+}
+
+const REAL_FREE_AI_COURSES = [
+  {
+    title: "Elements of AI",
+    provider: "University of Helsinki & MinnaLearn",
+    url: "https://www.elementsofai.com/",
+    description: "Free introductory online course combining theory and practical exercises on what AI is, what it can do, and how it affects everyday life.",
+  },
+  {
+    title: "Google AI Essentials",
+    provider: "Google (Grow with Google)",
+    url: "https://grow.google/ai-essentials/",
+    description: "Hands-on foundational course from Google teaching practical prompting, productivity workflows, and responsible AI use.",
+  },
+  {
+    title: "DeepLearning.AI Short Courses",
+    provider: "DeepLearning.AI",
+    url: "https://www.deeplearning.ai/short-courses/",
+    description: "Focused 1-to-2 hour practical courses on prompt engineering, RAG, AI agents, and LLM app development.",
+  },
+  {
+    title: "AI For Everyone",
+    provider: "DeepLearning.AI (Coursera)",
+    url: "https://www.coursera.org/learn/ai-for-everyone",
+    description: "Non-technical guide by Andrew Ng explaining AI terminology, workflow opportunities, and organizational strategy.",
+  },
+  {
+    title: "Practical Deep Learning for Coders",
+    provider: "fast.ai",
+    url: "https://course.fast.ai/",
+    description: "Top-down, code-first course teaching developers how to train and deploy state-of-the-art deep learning models.",
+  },
+  {
+    title: "Microsoft Learn: AI skills",
+    provider: "Microsoft",
+    url: "https://learn.microsoft.com/en-us/training/browse/?terms=ai",
+    description: "Free modular learning paths covering generative AI fundamentals, Azure AI services, and ethical AI engineering.",
+  },
+  {
+    title: "AI for Beginners (24 lessons)",
+    provider: "Microsoft",
+    url: "https://github.com/microsoft/AI-For-Beginners",
+    description: "Open-source 12-week, 24-lesson curriculum covering symbolic AI, neural networks, computer vision, and NLP.",
+  },
+  {
+    title: "Generative AI for Beginners",
+    provider: "Microsoft",
+    url: "https://github.com/microsoft/generative-ai-for-beginners",
+    description: "Open-source 21-lesson course on building real generative AI applications with LLMs, embeddings, and RAG.",
+  },
+  {
+    title: "Kaggle Learn",
+    provider: "Kaggle",
+    url: "https://www.kaggle.com/learn",
+    description: "Fast, interactive micro-courses in Python, Pandas, Intro to Machine Learning, and Deep Learning with free notebooks.",
+  },
+  {
+    title: "Hugging Face Learn (LLM course)",
+    provider: "Hugging Face",
+    url: "https://huggingface.co/learn",
+    description: "Free hands-on courses covering Transformers, open-source LLMs, fine-tuning, and deploying models on Spaces.",
+  },
+  {
+    title: "CS50's Introduction to AI with Python",
+    provider: "Harvard University",
+    url: "https://cs50.harvard.edu/ai/",
+    description: "Harvard's open course exploring search, knowledge representation, uncertainty, optimization, and neural networks in Python.",
+  },
+  {
+    title: "Machine Learning Crash Course",
+    provider: "Google for Developers",
+    url: "https://developers.google.com/machine-learning/crash-course",
+    description: "Self-study guide with interactive visualizations and coding exercises covering core ML concepts and LLMs.",
+  },
+  {
+    title: "Anthropic Academy",
+    provider: "Anthropic",
+    url: "https://www.anthropic.com/learn",
+    description: "Official free courses on Claude, prompt engineering, agentic workflows, and safe AI deployment.",
+  },
+  {
+    title: "AI Fluency",
+    provider: "Anthropic",
+    url: "https://www.anthropic.com/ai-fluency",
+    description: "Practical framework for collaborating effectively, critically, and responsibly with AI systems across any field.",
+  },
+  {
+    title: "OpenAI Academy",
+    provider: "OpenAI",
+    url: "https://academy.openai.com/",
+    description: "Free training workshops, prompt libraries, and builder guides for students, educators, and nonprofits.",
+  },
+  {
+    title: "MIT 6.S191 Introduction to Deep Learning",
+    provider: "MIT",
+    url: "https://introtodeeplearning.com/",
+    description: "MIT's official introductory deep learning lecture series and labs covering transformers, vision, and generative models.",
+  },
+];
+
+async function seedWorkshopsAndFeedAndVolunteerRoles(
+  personaMembers: Record<DemoPersonaKey, typeof communityMembersTable.$inferSelect>,
+  refs: {
+    mizan?: typeof projectsTable.$inferSelect;
+    salamDesk?: typeof projectsTable.$inferSelect;
+    barakahMap?: typeof projectsTable.$inferSelect;
+  },
+): Promise<void> {
+  const existingWorkshops = await db.select().from(workshopsTable);
+  const existingUrls = new Set(existingWorkshops.map((w) => w.url));
+
+  for (const course of REAL_FREE_AI_COURSES) {
+    if (!existingUrls.has(course.url)) {
+      await db.insert(workshopsTable).values({
+        title: course.title,
+        provider: course.provider,
+        format: "online",
+        city: null,
+        startsAt: null,
+        selfPaced: true,
+        url: course.url,
+        description: course.description,
+        postedByMemberId: null,
+        isDemo: false,
+      });
+    }
+  }
+
+  // Replace demo workshops with 2 clean dated Toronto TMO Demo events
+  await db.delete(workshopsTable).where(eq(workshopsTable.isDemo, true));
+  const nextSat = new Date(Date.now() + 1000 * 60 * 60 * 24 * 6);
+  nextSat.setHours(14, 0, 0, 0);
+  const twoWeeksSat = new Date(Date.now() + 1000 * 60 * 60 * 24 * 13);
+  twoWeeksSat.setHours(11, 0, 0, 0);
+
+  await db.insert(workshopsTable).values([
+    {
+      title: "Practical AI for Community Centres & Newcomer Intake",
+      provider: "Toronto Muslim Organization (TMO) · Demo event",
+      format: "in_person",
+      city: "Toronto",
+      startsAt: nextSat,
+      selfPaced: false,
+      url: "https://aiforislam.com/workshops",
+      description:
+        "Demo event — In-person hands-on session in Toronto hosted by TMO showing staff and volunteers how to draft plain-language newcomer FAQs safely.",
+      postedByMemberId: personaMembers.org.id,
+      isDemo: true,
+    },
+    {
+      title: "Saturday Teen AI Builder Lab: Build Your First Study Helper",
+      provider: "Toronto Muslim Organization (TMO) · Demo event",
+      format: "in_person",
+      city: "Toronto",
+      startsAt: twoWeeksSat,
+      selfPaced: false,
+      url: "https://aiforislam.com/workshops",
+      description:
+        "Demo event — Youth-friendly Toronto workshop introducing high-school and university students to prompt design, Python basics, and ethical community tech.",
+      postedByMemberId: personaMembers.org.id,
+      isDemo: true,
+    },
+  ]);
+
+  // Seed 10 realistic Demo feed posts + replies
+  await db.delete(feedPostsTable).where(eq(feedPostsTable.isDemo, true));
+  const now = Date.now();
+  const h = (hrs: number) => new Date(now - hrs * 3600_000);
+
+  const seededPosts = await db
+    .insert(feedPostsTable)
+    .values([
+      {
+        authorMemberId: personaMembers.org.id,
+        body: "We just posted our Newcomer Tenancy Help & AI FAQ Assistant brief for ~120 families at TMO (Demo data). Excited to collaborate with Toronto legal and AI builders!",
+        isDemo: true,
+        createdAt: h(3),
+      },
+      {
+        authorMemberId: personaMembers.expert.id,
+        body: "Tip for community centres using AI on tenancy notices: always strip tenant names and unit numbers first, and pair plain-language summaries with a clear disclaimer that it is not legal advice.",
+        isDemo: true,
+        createdAt: h(5),
+      },
+      {
+        authorMemberId: personaMembers.student.id,
+        body: "Just finished Lesson 4 of Harvard CS50 AI from the Workshops page! Looking for a Toronto or online volunteer role where I can help test an AI FAQ or build a frontend.",
+        isDemo: true,
+        createdAt: h(8),
+      },
+      {
+        authorMemberId: personaMembers.developer.id,
+        body: "Built a clean React + Postgres RAG prototype this weekend in Mississauga. Happy to pair with any legal or education lead who needs engineering support on a community project.",
+        isDemo: true,
+        createdAt: h(14),
+      },
+      {
+        authorMemberId: personaMembers.org.id,
+        body: "We are also launching Youth AI Skills Saturdays at TMO (Demo data) for 45 local teens. If you teach Python or AI literacy in the GTA, check out the open brief!",
+        isDemo: true,
+        createdAt: h(22),
+      },
+      {
+        authorMemberId: personaMembers.expert.id,
+        body: "Wrapped up our privacy & volunteer guidelines for the BarakahMap case study—seeing 14 masjid pantries adopt a 1-page plain-language template made all the difference.",
+        isDemo: true,
+        createdAt: h(30),
+      },
+      {
+        authorMemberId: personaMembers.student.id,
+        body: "Our University MSA is hosting an AI study circle next week using Elements of AI and Anthropic's AI Fluency guide. Anyone else running student study groups?",
+        isDemo: true,
+        createdAt: h(42),
+      },
+      {
+        authorMemberId: personaMembers.developer.id,
+        body: "Quick reminder: Ollama + LM Studio let masjid teams test small open-weight models locally on a laptop when privacy is top priority.",
+        isDemo: true,
+        createdAt: h(54),
+      },
+      {
+        authorMemberId: personaMembers.judge.id,
+        body: "Two full case studies (BarakahMap and SadaqahLens) are now live in /case-studies so other masjids and nonprofits can reuse what worked.",
+        isDemo: true,
+        createdAt: h(68),
+      },
+      {
+        authorMemberId: personaMembers.student.id,
+        body: "Grateful for a space where Muslim students, engineers, and community centres build real tools together instead of just talking about AI.",
+        isDemo: true,
+        createdAt: h(80),
+      },
+    ])
+    .returning();
+
+  if (seededPosts[0] && seededPosts[2]) {
+    await db.insert(feedRepliesTable).values([
+      {
+        postId: seededPosts[0].id,
+        authorMemberId: personaMembers.expert.id,
+        body: "Looking forward to reviewing the sample tenancy letters with the TMO team this week!",
+        createdAt: h(2),
+      },
+      {
+        postId: seededPosts[2].id,
+        authorMemberId: personaMembers.developer.id,
+        body: "Awesome progress Yusuf—once we spin up the FAQ tester role, would love to have you help test multilingual prompts.",
+        createdAt: h(6),
+      },
+    ]);
+    await db.insert(feedLikesTable).values([
+      { postId: seededPosts[0].id, memberId: personaMembers.expert.id },
+      { postId: seededPosts[0].id, memberId: personaMembers.student.id },
+      { postId: seededPosts[1].id, memberId: personaMembers.org.id },
+      { postId: seededPosts[2].id, memberId: personaMembers.developer.id },
+    ]).onConflictDoNothing();
+  }
+
+  // Seed 1 open volunteer role on SalamDesk (Yusuf has NOT applied yet)
+  await db.delete(volunteerRolesTable).where(eq(volunteerRolesTable.isDemo, true));
+  if (refs.salamDesk) {
+    await db.insert(volunteerRolesTable).values({
+      projectId: refs.salamDesk.id,
+      postedByMemberId: personaMembers.expert.id,
+      title: "Volunteer: FAQ content tester",
+      description:
+        "Help test 25 newcomer masjid FAQ prompts in English, Arabic, or Urdu, flag unclear answers, and organize clean sample questions for the welcome bot.",
+      skills: ["AI testing", "Prompt design", "Community outreach"],
+      hoursPerWeek: 2,
+      format: "online",
+      city: "Toronto",
+      status: "open",
+      isDemo: true,
+    });
   }
 }
 

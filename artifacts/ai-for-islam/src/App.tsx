@@ -33,6 +33,8 @@ import { CaseStudyDetailPage } from '@/pages/CaseStudyDetailPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OrgHomePage } from '@/pages/OrgHomePage';
 import { ExpertHomePage } from '@/pages/ExpertHomePage';
+import { CommunityPage } from '@/pages/CommunityPage';
+import { WorkshopsPage } from '@/pages/WorkshopsPage';
 import { MentorshipPage } from '@/pages/MentorshipPage';
 import { ToolsPage, ToolCard } from '@/pages/ToolsPage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
@@ -1395,6 +1397,8 @@ function ClerkRoutes() {
       <Route path="/onboarding"><Protected allowOnboarding><OnboardingPage /></Protected></Route>
       <Route path="/org"><Protected><OrgHomePage /></Protected></Route>
       <Route path="/expert"><Protected><ExpertHomePage /></Protected></Route>
+      <Route path="/community"><PublicOrAuthedPage><CommunityPage /></PublicOrAuthedPage></Route>
+      <Route path="/workshops"><PublicOrAuthedPage><WorkshopsPage /></PublicOrAuthedPage></Route>
       <Route path="/mentorship"><PublicOrAuthedPage><MentorshipPage /></PublicOrAuthedPage></Route>
       <Route path="/tools"><PublicOrAuthedPage><ToolsPage /></PublicOrAuthedPage></Route>
       <Route path="/directory"><PublicOrAuthedPage><DirectoryPage /></PublicOrAuthedPage></Route>

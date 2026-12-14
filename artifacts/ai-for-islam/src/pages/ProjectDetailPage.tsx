@@ -22,10 +22,13 @@ import {
 import { useGetCommunitySession, useListExperts } from '@workspace/api-client-react';
 import {
   useCreateHelpOffer,
+  useCreateVolunteerRole,
+  useDecideVolunteerApplication,
   useEngageProject,
   useEngagements,
   useProject,
   useUpdateProject,
+  useVolunteerRoles,
   type ClosestMatchItem,
 } from '@/lib/platform-api';
 import { MatchScoreRing } from '@/components/AiMatchingExperience';
@@ -85,6 +88,15 @@ export function ProjectDetailPage() {
   const [invitingExpertId, setInvitingExpertId] = useState<number | null>(null);
   const [teamInviteQuery, setTeamInviteQuery] = useState('');
   const allExperts = useListExperts();
+  const projectVolRoles = useVolunteerRoles(projectId);
+  const createVolRole = useCreateVolunteerRole();
+  const decideVolApp = useDecideVolunteerApplication();
+  const [showPostVolRole, setShowPostVolRole] = useState(false);
+  const [volTitle, setVolTitle] = useState('');
+  const [volDesc, setVolDesc] = useState('');
+  const [volSkills, setVolSkills] = useState('Prompt design, Testing');
+  const [volHours, setVolHours] = useState('2');
+  const [volFormat, setVolFormat] = useState<'online' | 'in_person' | 'either'>('online');
 
   const project = query.data;
   const engagementsQuery = useEngagements(
@@ -631,6 +643,142 @@ export function ProjectDetailPage() {
                         </button>
                       </div>
                     ))}
+                </div>
+              </section>
+            )}
+
+            {/* Volunteer Roles (Post & review applications for Owner / Accepted Lead) */}
+            {(project.isOwner || project.isTeamMember || (projectVolRoles.data ?? []).length > 0) && (
+              <section className="panel" style={{ padding: 22, marginTop: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <div>
+                    <span className="overline overline-cyan">Student &amp; Volunteer Roles</span>
+                    <h3 style={{ marginTop: 2 }}>Open volunteer roles</h3>
+                  </div>
+                  {(project.isOwner || project.isTeamMember) && (
+                    <button
+                      type="button"
+                      className="button button-outline button-compact"
+                      onClick={() => setShowPostVolRole((v) => !v)}
+                    >
+                      {showPostVolRole ? 'Close' : '+ Post role'}
+                    </button>
+                  )}
+                </div>
+
+                {showPostVolRole && (
+                  <form
+                    className="tracker-inline-form"
+                    style={{ marginBottom: 12 }}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!projectId) return;
+                      createVolRole.mutate(
+                        {
+                          projectId,
+                          title: volTitle.trim(),
+                          description: volDesc.trim(),
+                          skills: volSkills.split(',').map((s) => s.trim()).filter(Boolean),
+                          hoursPerWeek: Number(volHours) || 2,
+                          format: volFormat,
+                          city: project.city ?? null,
+                        },
+                        {
+                          onSuccess: () => {
+                            setShowPostVolRole(false);
+                            setVolTitle('');
+                            setVolDesc('');
+                            toast({ title: 'Volunteer role posted', description: 'Students can now apply in Community.' });
+                          },
+                          onError: (err) => {
+                            toast({ title: 'Could not post role', description: err.message, variant: 'destructive' });
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    <input
+                      required
+                      minLength={3}
+                      className="field"
+                      placeholder="Role title (e.g. Volunteer: FAQ content tester)"
+                      value={volTitle}
+                      onChange={(e) => setVolTitle(e.target.value)}
+                    />
+                    <textarea
+                      required
+                      minLength={10}
+                      rows={2}
+                      className="field"
+                      placeholder="What will the volunteer help with?"
+                      value={volDesc}
+                      onChange={(e) => setVolDesc(e.target.value)}
+                    />
+                    <div className="form-grid">
+                      <input className="field" placeholder="Skills (comma-separated)" value={volSkills} onChange={(e) => setVolSkills(e.target.value)} />
+                      <input type="number" min="1" max="20" className="field" value={volHours} onChange={(e) => setVolHours(e.target.value)} />
+                    </div>
+                    <select className="field" value={volFormat} onChange={(e) => setVolFormat(e.target.value as 'online' | 'in_person' | 'either')}>
+                      <option value="online">Online</option>
+                      <option value="in_person">In person</option>
+                      <option value="either">Online or in person</option>
+                    </select>
+                    <button type="submit" className="button button-primary button-compact" disabled={createVolRole.isPending}>
+                      Publish volunteer role
+                    </button>
+                  </form>
+                )}
+
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {(projectVolRoles.data ?? []).map((vr) => (
+                    <div className="upcoming-meeting-card" key={vr.id}>
+                      <b>{vr.title}</b>
+                      <small style={{ display: 'block', color: '#9FB0D0', marginTop: 2 }}>
+                        {vr.hoursPerWeek} hrs/wk · {vr.format} · {vr.applicationsCount} applicant(s)
+                      </small>
+                      {vr.canManage && vr.applications.length > 0 && (
+                        <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+                          {vr.applications.map((app) => (
+                            <div key={app.id} style={{ padding: 8, borderRadius: 8, background: '#050A1F' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                <b style={{ fontSize: 12 }}>{app.applicantName}</b>
+                                <span className="demo-pill">{app.status}</span>
+                              </div>
+                              <small style={{ display: 'block', color: '#9FB0D0', marginTop: 3 }}>{app.message}</small>
+                              {app.status === 'pending' && (
+                                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                                  <button
+                                    type="button"
+                                    className="button button-primary button-compact"
+                                    onClick={() =>
+                                      decideVolApp.mutate(
+                                        { applicationId: app.id, status: 'accepted' },
+                                        {
+                                          onSuccess: () => {
+                                            query.refetch();
+                                            toast({ title: `Accepted ${app.applicantName}`, description: 'Added to the project team.' });
+                                          },
+                                        },
+                                      )
+                                    }
+                                  >
+                                    Accept
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button button-outline button-compact"
+                                    onClick={() => decideVolApp.mutate({ applicationId: app.id, status: 'declined' })}
+                                  >
+                                    Decline
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </section>
             )}

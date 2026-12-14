@@ -1101,3 +1101,174 @@ export function useExpertHome(enabled = true) {
     enabled,
   });
 }
+
+// ==================== TIER 4: COMMUNITY FEED, VOLUNTEER ROLES & WORKSHOPS ====================
+export interface FeedReplyItem {
+  id: number;
+  postId: number;
+  body: string;
+  createdAt: string;
+  authorName: string;
+  authorRole: string;
+  authorIsDemo: boolean;
+}
+
+export interface FeedPostItem {
+  id: number;
+  body: string;
+  isDemo: boolean;
+  createdAt: string;
+  authorName: string;
+  authorRole: string;
+  authorIsDemo: boolean;
+  likesCount: number;
+  likedByMe: boolean;
+  replies: FeedReplyItem[];
+}
+
+export function useFeedPosts() {
+  return useQuery<FeedPostItem[]>({
+    queryKey: ['community', 'feed'],
+    queryFn: () => rootApiJson('/feed'),
+  });
+}
+
+export function useCreateFeedPost() {
+  const qc = useQueryClient();
+  return useMutation<FeedPostItem, Error, string>({
+    mutationFn: (body) => rootApiJson('/feed', { method: 'POST', body: JSON.stringify({ body }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['community', 'feed'] }),
+  });
+}
+
+export function useToggleFeedLike() {
+  const qc = useQueryClient();
+  return useMutation<{ liked: boolean; likesCount: number }, Error, number>({
+    mutationFn: (postId) => rootApiJson(`/feed/${postId}/like`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['community', 'feed'] }),
+  });
+}
+
+export function useCreateFeedReply() {
+  const qc = useQueryClient();
+  return useMutation<FeedReplyItem, Error, { postId: number; body: string }>({
+    mutationFn: ({ postId, body }) =>
+      rootApiJson(`/feed/${postId}/replies`, { method: 'POST', body: JSON.stringify({ body }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['community', 'feed'] }),
+  });
+}
+
+export interface VolunteerApplicationItem {
+  id: number;
+  roleId: number;
+  applicantMemberId: number;
+  applicantName: string;
+  applicantSchool: string | null;
+  applicantField: string | null;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface VolunteerRoleItem {
+  id: number;
+  projectId: number;
+  projectTitle: string;
+  posterName: string;
+  title: string;
+  description: string;
+  skills: string[];
+  hoursPerWeek: number;
+  format: string;
+  city: string | null;
+  status: string;
+  isDemo: boolean;
+  applicationsCount: number;
+  myApplication: { id: number; status: string } | null;
+  canManage: boolean;
+  applications: VolunteerApplicationItem[];
+}
+
+export function useVolunteerRoles(projectId?: number | null) {
+  return useQuery<VolunteerRoleItem[]>({
+    queryKey: ['volunteer-roles', projectId ?? 'all'],
+    queryFn: () => rootApiJson(projectId ? `/volunteer-roles?projectId=${projectId}` : '/volunteer-roles'),
+  });
+}
+
+export function useCreateVolunteerRole() {
+  const qc = useQueryClient();
+  return useMutation<
+    VolunteerRoleItem,
+    Error,
+    {
+      projectId: number;
+      title: string;
+      description: string;
+      skills: string[];
+      hoursPerWeek: number;
+      format: 'online' | 'in_person' | 'either';
+      city?: string | null;
+    }
+  >({
+    mutationFn: (payload) =>
+      rootApiJson('/volunteer-roles', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['volunteer-roles'] });
+      qc.invalidateQueries({ queryKey: ['expert', 'home'] });
+    },
+  });
+}
+
+export function useApplyVolunteerRole() {
+  const qc = useQueryClient();
+  return useMutation<unknown, Error, { roleId: number; message: string }>({
+    mutationFn: ({ roleId, message }) =>
+      rootApiJson(`/volunteer-roles/${roleId}/apply`, { method: 'POST', body: JSON.stringify({ message }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['volunteer-roles'] }),
+  });
+}
+
+export function useDecideVolunteerApplication() {
+  const qc = useQueryClient();
+  return useMutation<unknown, Error, { applicationId: number; status: 'accepted' | 'declined' }>({
+    mutationFn: ({ applicationId, status }) =>
+      rootApiJson(`/volunteer-applications/${applicationId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['volunteer-roles'] });
+      qc.invalidateQueries({ queryKey: ['platform', 'projects'] });
+    },
+  });
+}
+
+export interface WorkshopItem {
+  id: number;
+  title: string;
+  provider: string;
+  format: string;
+  city: string | null;
+  startsAt: string | null;
+  selfPaced: boolean;
+  url: string;
+  description: string;
+  isDemo: boolean;
+}
+
+export function useWorkshops() {
+  return useQuery<WorkshopItem[]>({
+    queryKey: ['workshops'],
+    queryFn: () => rootApiJson('/workshops'),
+  });
+}
+
+export function useCreateWorkshop() {
+  const qc = useQueryClient();
+  return useMutation<WorkshopItem, Error, Record<string, unknown>>({
+    mutationFn: (payload) =>
+      rootApiJson('/workshops', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['workshops'] }),
+  });
+}
