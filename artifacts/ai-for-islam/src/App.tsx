@@ -51,11 +51,14 @@ import { EditorialImageCard } from '@/components/EditorialImageCard';
 import { SkillsByFieldChart } from '@/components/Infographics';
 import { NotificationsBell } from '@/components/NotificationsBell';
 import { DemoPersonaPanel } from '@/components/DemoPersonaPanel';
+import { ToolLogo } from '@/components/ToolLogo';
 import { SITE_LINKS } from '@/data/links';
 import { SCRIPTURE } from '@/data/scripture';
 import { useToast } from '@/hooks/use-toast';
 import {
   useAiTools,
+  useCaseStudies,
+  useFeedPosts,
   useHelpOffers,
   useMyProfile,
   usePlatformOverview,
@@ -65,6 +68,7 @@ import {
   useSystemStatus,
   useUpcomingMeetings,
   useUpdateHelpOfferStatus,
+  useWorkshops,
 } from '@/lib/platform-api';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 25_000, retry: 1 } } });
@@ -232,17 +236,12 @@ function PublicFooter() {
         <span>Every Muslim a builder. Serving the Ummah with AI.</span>
         <div className="footer-links">
           <Link href="/mission">Mission</Link>
-          <Link href="/projects">Needs &amp; Projects</Link>
-          <Link href="/community">Community</Link>
-          <Link href="/workshops">Workshops</Link>
-          <Link href="/case-studies">Case Studies</Link>
-          <Link href="/activity">Live Activity</Link>
-          <Link href="/tools">AI Tools</Link>
-          <Link href="/directory">Resources</Link>
-          <Link href="/impact">Impact</Link>
           <Link href="/status">Status</Link>
+          <Link href="/case-studies">Case Studies</Link>
+          <Link href="/tools">AI Tools</Link>
+          <Link href="/workshops">Workshops</Link>
+          <Link href="/directory">Resources</Link>
         </div>
-        <ConnectLinks compact />
       </div>
       <a
         href={SITE_LINKS.website}
@@ -258,157 +257,168 @@ function PublicFooter() {
 
 function Landing() {
   const { isSignedIn } = useUser();
+  const profile = useMyProfile(Boolean(isSignedIn));
   const status = useSystemStatus();
-  const projects = useProjects();
-  const tools = useAiTools({ limit: 4 });
-  const publicActivity = usePublicActivity(6);
-  const counts = status.data?.counts;
+  const caseStudies = useCaseStudies();
+  const feed = useFeedPosts();
+  const workshops = useWorkshops();
+  const tools = useAiTools({ limit: 8 });
+  const counts = !status.isError ? status.data?.counts : undefined;
+  const dashboardHref = profile.data?.landingPath || '/dashboard';
 
-  const valueProps = [
+  const portalCards = [
     {
-      eyebrow: 'For project leads & communities',
-      title: 'Turn real needs into staffed initiatives.',
-      body: 'Post a community problem or AI project, review structured help offers from vetted Muslim professionals, and accept contributors directly onto your team.',
-      cta: 'Explore projects',
-      href: '/projects',
+      role: 'Organization',
+      subtitle: 'Community centres, masjids, nonprofits, and MSAs',
+      benefits: [
+        'Post a need with a short, structured brief',
+        'See closest expert matches ranked by skills and location',
+        'Invite experts and run multiple community projects in one workspace',
+      ],
+      cta: 'Get started as an organization',
+      href: '/sign-up',
+      secondaryCta: 'Try the demo',
+      secondaryHref: '/sign-in#demo',
     },
     {
-      eyebrow: 'For experts & mentors',
-      title: 'Put your craft to work as sadaqah.',
-      body: 'Offer a few hours a week in engineering, law, medicine, finance, or design—track your offers, join active teams, and mentor emerging builders.',
-      cta: 'Offer your skills',
-      href: '/projects',
+      role: 'Expert',
+      subtitle: 'Engineers, lawyers, clinicians, educators, and designers',
+      benefits: [
+        'Find real community needs matched to your skills and city',
+        'Accept invites, lead the project, and invite teammates',
+        'Track meetings, milestones, and outcomes in one private tracker',
+      ],
+      cta: 'Join as an expert',
+      href: '/sign-up',
+      secondaryCta: 'Try the demo',
+      secondaryHref: '/sign-in#demo',
     },
     {
-      eyebrow: 'For students & youth',
-      title: 'Move from consumers to ethical builders.',
-      body: 'Join structured mentorship circles led by Muslim practitioners, follow real AI projects, and build portfolio-worthy work that serves the Ummah.',
-      cta: 'Explore mentorship',
-      href: '/mentorship',
+      role: 'Student',
+      subtitle: 'University MSAs, youth builders, and volunteers',
+      benefits: [
+        'Join the community builder feed and share what you are building',
+        'Apply to hands-on volunteer roles on real community AI projects',
+        'Learn from curated free AI courses and local workshops',
+      ],
+      cta: 'Join as a student',
+      href: '/sign-up',
+      secondaryCta: 'Explore community',
+      secondaryHref: '/community',
     },
   ];
 
   const howSteps = [
     {
       n: '01',
-      title: 'Post a problem or project',
-      body: 'Masjids, nonprofits, and builder teams describe what they need and what skills would move their milestone forward.',
+      title: 'Post a short brief',
+      body: 'Organizations describe the real community need, required skills, and preferred meeting format.',
     },
     {
       n: '02',
-      title: 'Experts offer help',
-      body: 'Professionals and mentors open a project, problem, or circle and send a concrete offer with their skills and weekly availability.',
+      title: 'Closest expert matches',
+      body: 'Transparent ranking surfaces Muslim professionals by direct skill overlap, profession, and city.',
     },
     {
       n: '03',
-      title: 'The owner accepts',
-      body: 'Project leads review incoming requests in one place and accept or decline with a single click—updating the team list immediately.',
+      title: 'Meet online or in person',
+      body: 'Propose and confirm sessions, bring in fellow experts, and open volunteer roles for students.',
     },
     {
       n: '04',
-      title: 'Build together and track impact',
-      body: 'Helpers receive live notifications, appear on the project team, and community progress is measured transparently in PostgreSQL.',
+      title: 'Track to a published case study',
+      body: 'Log progress privately in Tracker, then publish a reusable case study so other communities benefit.',
     },
   ];
 
-  const demoVoices = [
-    {
-      name: 'Sara Ahmed',
-      role: 'Project Lead · Mizan & SalamDesk',
-      quote: 'Within minutes of opening our Requests inbox, we reviewed structured offers with clear skills and hours—and added contributors directly to our team.',
-    },
-    {
-      name: 'Zainab Ahmed',
-      role: 'Employment Lawyer · Expert Helper',
-      quote: 'Instead of vague volunteer signups, I can offer two focused hours on a specific legal-aid project and see the moment the team accepts.',
-    },
-    {
-      name: 'Yusuf Ali',
-      role: 'Computer Science Student · Mentee',
-      quote: 'Joining the Applied AI circle and following real Muslim-led builds gave me a clear path from using AI tools to shipping community software.',
-    },
-  ];
+  const freeCourses = (workshops.data ?? []).filter((w) => !w.isDemo && w.selfPaced).slice(0, 4);
+  const feedPreview = (feed.data ?? []).slice(0, 3);
+  const workshopPeek = (workshops.data ?? []).slice(0, 3);
+  const featuredCases = (caseStudies.data ?? []).slice(0, 2);
 
   return <main className="landing">
     <PublicHeader />
 
-    {/* (a) Hero */}
+    {/* 1. Hero */}
     <section className="hero wrap landing-hero">
       <motion.div
         className="hero-copy"
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: editorialEase }}
+        transition={{ duration: 0.45, ease: editorialEase }}
       >
         <div className="eyebrow">AI for Islam · Knowledge · Skills · Service</div>
         <h1>Muslims who build with AI.</h1>
         <p className="hero-lede">
-          From consumers to builders — share your skills, help real projects, serve the Ummah.
+          From consumers to builders, serving the Ummah. Connect community organizations with matched Muslim experts, student volunteers, and practical AI resources.
         </p>
         <div className="hero-actions">
+          <Link href="/sign-up" className="button button-primary button-large">
+            Get started <ArrowRight size={17} />
+          </Link>
           {isSignedIn ? (
-            <>
-              <Link href="/dashboard" className="button button-primary button-large">
-                Go to your dashboard <ArrowRight size={17} />
-              </Link>
-              <Link href="/projects" className="button button-outline button-large">
-                Explore projects
-              </Link>
-            </>
+            <Link href={dashboardHref} className="button button-outline button-large">
+              Go to your dashboard
+            </Link>
           ) : (
-            <>
-              <Link href="/projects" className="button button-primary button-large">
-                Explore projects <ArrowRight size={17} />
-              </Link>
-              <Link href="/sign-in#demo" className="button button-outline button-large">
-                Try the demo
-              </Link>
-            </>
+            <Link href="/sign-in#demo" className="button button-outline button-large">
+              Try the demo
+            </Link>
           )}
         </div>
         <p className="hero-trust">
-          Empowering Muslim youth, scholars, engineers, doctors, lawyers, and educators to build ethical AI tools together.
+          Empowering Muslim organizations, professionals, scholars, and students to ship ethical AI tools for real community needs.
         </p>
       </motion.div>
 
       <div className="landing-hero-media">
         <EditorialImageCard
           src="/images/builders-studio.jpg"
-          alt="Muslim engineers, designers, and community leaders collaborating on ethical AI projects in a dark navy studio"
+          alt="Muslim engineers, designers, and community leaders collaborating on ethical AI projects"
           eyebrow="Ummah Builders Network"
-          caption="Real teams shipping AI legal-aid tools, masjid newcomer assistants, Quran tutors, and stewardship platforms."
+          caption="Organizations, matched Muslim experts, and student builders working together from brief to published case study."
           aspect="16 / 11"
         />
       </div>
     </section>
 
-    {/* (b) Value Proposition: 3 cards */}
-    <section className="featured-band wrap" aria-labelledby="value-prop-heading">
+    {/* 2. Who it's for: 3 portal cards */}
+    <section className="featured-band wrap" aria-labelledby="who-heading">
       <div className="section-intro">
-        <span className="eyebrow">Built for every contributor</span>
-        <h2 id="value-prop-heading">One shared workspace for the Ummah.</h2>
-        <p>Whether you lead a community initiative, bring professional expertise, or are learning to build with AI, every role connects here.</p>
+        <span className="eyebrow">Who it&apos;s for</span>
+        <h2 id="who-heading">Three portals, one shared mission.</h2>
+        <p>Every role has a focused workspace designed for how Muslim organizations, professionals, and students actually collaborate.</p>
       </div>
-      <div className="need-grid">
-        {valueProps.map((card) => (
-          <article className="need-card" key={card.eyebrow}>
-            <span className="category-label">{card.eyebrow}</span>
-            <h3 style={{ marginTop: 8, fontSize: 19 }}>{card.title}</h3>
-            <p className="need-description">{card.body}</p>
-            <Link href={card.href} className="card-action">
-              {card.cta} <ArrowRight size={14} />
-            </Link>
+      <div className="landing-three-grid">
+        {portalCards.map((card) => (
+          <article className="panel landing-portal-card" key={card.role}>
+            <span className="category-label">{card.role}</span>
+            <h3>{card.role}</h3>
+            <p className="landing-portal-sub">{card.subtitle}</p>
+            <ul className="landing-benefit-list">
+              {card.benefits.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+            <div className="landing-portal-actions">
+              <Link href={card.href} className="button button-primary button-compact">
+                {card.cta} <ArrowRight size={14} />
+              </Link>
+              <Link href={card.secondaryHref} className="text-link" style={{ fontSize: 13 }}>
+                {card.secondaryCta}
+              </Link>
+            </div>
           </article>
         ))}
       </div>
     </section>
 
-    {/* (c) How It Works: 4 steps */}
+    {/* 3. How it works: 4 numbered steps */}
     <section className="how-section wrap" id="how-it-works" aria-labelledby="how-heading">
       <div className="section-intro">
         <span className="eyebrow">How it works</span>
-        <h2 id="how-heading">From first offer to shipped impact.</h2>
-        <p>A transparent, four-step collaboration loop so offers of help never disappear into a void.</p>
+        <h2 id="how-heading">From a short brief to a published case study.</h2>
+        <p>Four clear steps keep every project accountable from first match to measurable community impact.</p>
       </div>
       <div className="how-four-grid">
         {howSteps.map((step) => (
@@ -421,170 +431,196 @@ function Landing() {
       </div>
     </section>
 
-    {/* (d) Featured Projects (3 from API, linking to /projects/:id) */}
-    <section className="featured-band wrap" aria-labelledby="featured-projects-heading">
-      <div className="section-header-inline">
-        <div>
-          <span className="eyebrow">Featured projects</span>
-          <h2 id="featured-projects-heading">Active Muslim AI initiatives.</h2>
-        </div>
-        <Link href="/projects" className="text-link">
-          Explore all {counts?.projects ?? projects.data?.length ?? 9} projects <ArrowRight size={15} />
-        </Link>
-      </div>
-      <div className="need-grid">
-        {(projects.data ?? []).slice(0, 3).map((project) => {
-          const acceptedHelpers = project.contributors.filter(
-            (c) => c.role === 'helper' || c.role === 'member',
-          );
-          const teamCount = project.teamMembers.length + acceptedHelpers.length;
-          return (
-            <article className="need-card" key={project.id}>
-              <div className="need-card-top">
-                <span className="category-label">{project.category}</span>
-                <span className="status-pill status-in_progress">{project.progress}% complete</span>
-              </div>
-              <h2>
-                <Link href={`/projects/${project.id}`} className="project-title-link">
-                  {project.title}
-                </Link>
-              </h2>
-              <p className="need-org">
-                {project.teamName} <span>·</span> {teamCount} builders · {project.followersCount} following
-              </p>
-              <p className="need-description">{project.currentMilestone}</p>
-              <div className="bar-track" style={{ margin: '10px 0 12px' }}>
-                <i style={{ width: `${project.progress}%` }} />
-              </div>
-              <div className="needs-tags">
-                {project.needs.slice(0, 3).map((n) => <span key={n}>{n}</span>)}
-              </div>
-              <Link href={`/projects/${project.id}`} className="card-action">
-                Open project &amp; offer help <ArrowRight size={14} />
-              </Link>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-
-    {/* (e) Live Stats Band from /api/status */}
-    <section className="impact-strip" id="impact" aria-labelledby="live-stats-heading">
-      <div className="wrap">
-        <div className="impact-strip-inner">
-          <div>
-            <span className="overline overline-cyan">Live platform telemetry · /api/status</span>
-            <h2 id="live-stats-heading">Measured directly from PostgreSQL.</h2>
-            <p className="impact-subtitle">Real counts across experts, active projects, accepted help offers, mentorship circles, HTTPS-verified resources, and AI tools.</p>
-          </div>
-          <div className="impact-metrics impact-metrics-six">
-            {status.isLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <div className="metric" key={i}>
-                  <span className="skeleton-line w-20" style={{ height: 34, marginBottom: 8 }} />
-                  <span className="skeleton-line w-24" style={{ height: 11 }} />
-                </div>
-              ))
-            ) : (
-              <>
-                <Metric value={counts?.experts ?? 0} label="experts" />
-                <Metric value={counts?.projects ?? 0} label="projects" />
-                <Metric value={counts?.helpOffersAccepted ?? 0} label="help offers accepted" />
-                <Metric value={counts?.mentorshipCircles ?? 0} label="mentorship circles" />
-                <Metric value={counts?.directoryVerified ?? 0} label="verified resources" />
-                <Metric value={counts?.tools ?? 0} label="AI tools" />
-              </>
-            )}
+    {/* 4. Live proof: Real counts from /api/status (hidden if API fails) */}
+    {counts && (
+      <section className="impact-strip" id="impact" aria-labelledby="live-stats-heading">
+        <div className="wrap">
+          <div className="impact-strip-inner">
+            <div>
+              <span className="eyebrow">Live platform counts</span>
+              <h2 id="live-stats-heading">Real numbers, straight from the database.</h2>
+              <p className="impact-subtitle">Live counts pulled directly from /api/status across registered experts, active needs and projects, verified directory links, and curated AI tools.</p>
+            </div>
+            <div className="impact-metrics landing-metrics-four">
+              <Metric value={counts.experts} label="experts" />
+              <Metric value={counts.projects + counts.problems} label="needs & projects" />
+              <Metric value={counts.directoryVerified} label="verified directory links" />
+              <Metric value={counts.tools} label="curated AI tools" />
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    )}
 
-    {/* (f) Tools Strip */}
-    <section className="featured-band wrap" id="tools" aria-labelledby="tools-strip-heading">
-      <div className="section-header-inline">
-        <div>
-          <span className="eyebrow">AI Builder Stack</span>
-          <h2 id="tools-strip-heading">Tools our builders use.</h2>
-        </div>
-        <Link href="/tools" className="text-link">
-          See all {tools.data?.total ?? 26} tools <ArrowRight size={15} />
-        </Link>
-      </div>
-      <div className="tools-grid tools-grid-home">
-        {(tools.data?.tools ?? []).slice(0, 4).map((tool) => (
-          <ToolCard key={tool.id} tool={tool} />
-        ))}
-      </div>
-    </section>
-
-    {/* (f2) Public Live Activity Feed */}
-    {(publicActivity.data ?? []).length > 0 && (
-      <section className="featured-band wrap" aria-labelledby="live-activity-heading">
+    {/* 4b. Featured Case Studies from /api/case-studies */}
+    {featuredCases.length > 0 && (
+      <section className="featured-band wrap" aria-labelledby="featured-cases-heading">
         <div className="section-header-inline">
           <div>
-            <span className="eyebrow">Public Transparency</span>
-            <h2 id="live-activity-heading">Live community activity.</h2>
+            <span className="eyebrow">Published outcomes</span>
+            <h2 id="featured-cases-heading">Featured case studies.</h2>
           </div>
-          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-            <Link href="/case-studies" className="text-link">
-              Case studies <ArrowRight size={14} />
-            </Link>
-            <Link href="/activity" className="text-link">
-              Full activity feed <ArrowRight size={15} />
-            </Link>
-          </div>
+          <Link href="/case-studies" className="text-link">
+            Browse all case studies <ArrowRight size={15} />
+          </Link>
         </div>
-        <div className="public-activity-list">
-          {(publicActivity.data ?? []).slice(0, 5).map((ev) => (
-            <Link href={ev.targetLink} className="public-activity-row panel" key={ev.id}>
-              <span className="public-activity-icon">
-                <Activity size={15} />
-              </span>
-              <div className="public-activity-main">
-                <b>{ev.message}</b>
+        <div className="landing-two-grid">
+          {featuredCases.map((cs) => (
+            <article className="panel landing-case-card" key={cs.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="category-label">{cs.projectCategory}</span>
+                {cs.isDemo && <span className="demo-pill">Demo data</span>}
               </div>
-              <ArrowRight size={14} />
-            </Link>
+              <h3 style={{ marginTop: 10 }}>{cs.projectTitle}</h3>
+              <p className="landing-muted">{cs.problem}</p>
+              <div className="landing-case-outcome">
+                <span className="overline overline-cyan">Community impact</span>
+                <p>{cs.communityImpact}</p>
+              </div>
+              <Link href={`/case-studies/${cs.projectId}`} className="card-action">
+                Read full case study <ArrowRight size={14} />
+              </Link>
+            </article>
           ))}
         </div>
       </section>
     )}
 
-    {/* (g) Voices from the demo community */}
-    <section className="featured-band wrap" aria-labelledby="voices-heading">
-      <div className="section-intro">
-        <span className="eyebrow">Proof of concept</span>
-        <h2 id="voices-heading">Voices from the demo community.</h2>
-        <p>Illustrative quotes from the interactive demo personas you can sign into below to test the full offer-and-accept workflow.</p>
-      </div>
-      <div className="need-grid">
-        {demoVoices.map((voice) => (
-          <article className="panel voice-card" key={voice.name}>
-            <span className="demo-illustrative-badge">Illustrative · demo persona</span>
-            <p className="voice-quote">“{voice.quote}”</p>
-            <div className="voice-author">
-              <b>{voice.name}</b>
-              <small>{voice.role}</small>
+    {/* 4c. Community Feed & Workshops Peek */}
+    {(feedPreview.length > 0 || workshopPeek.length > 0) && (
+      <section className="featured-band wrap" aria-labelledby="community-peek-heading">
+        <div className="section-intro">
+          <span className="eyebrow">Active community</span>
+          <h2 id="community-peek-heading">Inside the builder feed and workshops.</h2>
+          <p>See what Muslim builders are sharing right now and explore upcoming sessions.</p>
+        </div>
+        <div className="landing-two-grid">
+          {feedPreview.length > 0 && (
+            <div className="panel landing-peek-panel">
+              <div className="panel-heading" style={{ marginBottom: 14 }}>
+                <h3>Latest from the community feed</h3>
+                <Link href="/community" className="text-link" style={{ fontSize: 13 }}>
+                  Open feed <ArrowRight size={13} />
+                </Link>
+              </div>
+              <div className="landing-peek-list">
+                {feedPreview.map((post) => (
+                  <div className="landing-peek-row" key={post.id}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <b>{post.authorName}</b>
+                      <span className="category-label" style={{ fontSize: 10.5 }}>{post.authorRole}</span>
+                      {post.isDemo && <span className="demo-pill">Demo</span>}
+                    </div>
+                    <p>{post.body}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-          </article>
+          )}
+
+          {workshopPeek.length > 0 && (
+            <div className="panel landing-peek-panel">
+              <div className="panel-heading" style={{ marginBottom: 14 }}>
+                <h3>Workshops &amp; events</h3>
+                <Link href="/workshops" className="text-link" style={{ fontSize: 13 }}>
+                  All workshops <ArrowRight size={13} />
+                </Link>
+              </div>
+              <div className="landing-peek-list">
+                {workshopPeek.map((w) => (
+                  <div className="landing-peek-row" key={w.id}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <b>{w.title}</b>
+                      {w.isDemo ? (
+                        <span className="demo-pill">Demo event</span>
+                      ) : (
+                        <span className="category-label" style={{ fontSize: 10.5 }}>Free · Self-paced</span>
+                      )}
+                    </div>
+                    <small className="landing-muted">{w.provider}{w.city ? ` · ${w.city}` : ' · Online'}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+
+    {/* 5a. AI Tools Teaser */}
+    <section className="featured-band wrap" id="tools" aria-labelledby="tools-strip-heading">
+      <div className="section-header-inline">
+        <div>
+          <span className="eyebrow">AI Builder Stack</span>
+          <h2 id="tools-strip-heading">Best AI tools for builders: curated and regularly updated</h2>
+          <p className="landing-muted" style={{ marginTop: 6 }}>
+            {tools.data?.total ? `${tools.data.total} verified tools` : 'Curated tools'} · Last updated Dec 13, 2026
+          </p>
+        </div>
+        <Link href="/tools" className="button button-outline button-compact">
+          Explore all {tools.data?.total ?? ''} tools <ArrowRight size={14} />
+        </Link>
+      </div>
+      <div className="landing-tools-logo-grid">
+        {(tools.data?.tools ?? []).slice(0, 8).map((tool) => (
+          <Link href="/tools" className="panel landing-tool-tile" key={tool.id}>
+            <ToolLogo name={tool.name} logoSlug={tool.logoSlug} />
+            <div>
+              <b>{tool.name}</b>
+              <small>{tool.category}</small>
+            </div>
+          </Link>
         ))}
       </div>
     </section>
 
-    {/* (h) Interactive Try the Demo Panel */}
+    {/* 5b. Free AI Courses Teaser */}
+    {freeCourses.length > 0 && (
+      <section className="featured-band wrap" aria-labelledby="workshops-teaser-heading">
+        <div className="section-header-inline">
+          <div>
+            <span className="eyebrow">Free AI Learning</span>
+            <h2 id="workshops-teaser-heading">Start learning with verified free AI courses.</h2>
+          </div>
+          <Link href="/workshops" className="text-link">
+            See all free courses &amp; workshops <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="how-four-grid">
+          {freeCourses.map((course) => (
+            <article className="panel how-four-card" key={course.id}>
+              <span className="category-label">Free · Online</span>
+              <h3 style={{ marginTop: 10 }}>{course.title}</h3>
+              <small style={{ color: '#7FEFF2', display: 'block', marginBottom: 6 }}>{course.provider}</small>
+              <p>{course.description}</p>
+              <a
+                href={course.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-link"
+                style={{ fontSize: 13, marginTop: 'auto', paddingTop: 10, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                Open course <ArrowUpRight size={13} />
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {/* Interactive Try the Demo Panel (3 buttons + judges bar intact) */}
     <section className="demo-band" id="demo-access" aria-labelledby="try-demo-heading">
       <div className="wrap">
         <div className="section-intro" style={{ marginBottom: 28 }}>
-          <span className="overline overline-cyan">Interactive Proof of Concept</span>
+          <span className="eyebrow">Interactive Proof of Concept</span>
           <h2 id="try-demo-heading">Try the live demo accounts.</h2>
-          <p>Sign in with one click as an Expert Helper, Project Lead, Student, or Judge to test offering help, accepting requests, and live notifications.</p>
+          <p>Sign in with one click as an Organization, Expert, or Student to test matching, invites, meetings, and volunteer roles.</p>
         </div>
         <DemoPersonaPanel />
       </div>
     </section>
 
-    {/* (i) Scripture Anchor (kept lower on page, untouched scripture text) */}
+    {/* Scripture Anchor (untouched scripture text) */}
     <section className="roadmap-teaser wrap">
       <ScrollReveal>
         <div className="roadmap-mark">
@@ -615,19 +651,19 @@ function Landing() {
       </ScrollReveal>
     </section>
 
-    {/* Final CTA Band */}
+    {/* 6. Closing CTA Band */}
     <section className="connect-band wrap" aria-labelledby="final-cta-heading">
       <div className="connect-panel">
         <div>
-          <span className="eyebrow">Ready to build?</span>
-          <h2 id="final-cta-heading">Put your skills to work for the Ummah.</h2>
-          <p>Browse active Muslim AI projects or try the interactive demo accounts in under a minute.</p>
+          <span className="eyebrow">Get involved</span>
+          <h2 id="final-cta-heading">Start building with your community.</h2>
+          <p>Create an account for your organization, expert profile, or student workspace—or explore the live demo first.</p>
         </div>
         <div className="hero-actions" style={{ margin: 0 }}>
-          <Link href="/projects" className="button button-primary button-large">
-            Explore projects <ArrowRight size={16} />
+          <Link href="/sign-up" className="button button-primary button-large">
+            Get started <ArrowRight size={16} />
           </Link>
-          <Link href={isSignedIn ? '/dashboard' : '/sign-in#demo'} className="button button-outline button-large">
+          <Link href={isSignedIn ? dashboardHref : '/sign-in#demo'} className="button button-outline button-large">
             {isSignedIn ? 'Go to your dashboard' : 'Try the demo'}
           </Link>
         </div>
